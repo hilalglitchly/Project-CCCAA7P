@@ -1,0 +1,202 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace ClevoCore.Models;
+
+public enum PowerProfileId
+{
+    PowerSaving = 0,
+    Quiet = 1,
+    Entertainment = 2,
+    Performance = 3,
+}
+
+public enum CpuBoostMode
+{
+    Disabled = 0,
+    Enabled = 1,
+    Aggressive = 2,
+    EfficientEnabled = 3,
+    EfficientAggressive = 4,
+}
+
+public sealed class ProfileSettings
+{
+    public CpuBoostMode BoostMode { get; set; } = CpuBoostMode.Disabled;
+    public int MinCpuPercent { get; set; } = 5;
+    public int MaxCpuPercent { get; set; } = 100;
+    public int RefreshRateHz { get; set; } = 144;
+
+    public void Normalize()
+    {
+        if (!Enum.IsDefined(BoostMode))
+        {
+            BoostMode = CpuBoostMode.Disabled;
+        }
+
+        MinCpuPercent = Math.Clamp(MinCpuPercent, 5, 100);
+        MaxCpuPercent = Math.Clamp(MaxCpuPercent, MinCpuPercent, 100);
+        RefreshRateHz = Math.Clamp(RefreshRateHz, 30, 500);
+    }
+}
+
+public sealed class AppConfig
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    public static string DefaultConfigPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "ProjectCCCAA7P",
+        "config.json");
+
+    public PowerProfileId LastAcProfile { get; set; } = PowerProfileId.Quiet;
+    public PowerProfileId LastDcProfile { get; set; } = PowerProfileId.PowerSaving;
+    public bool AutoSwitchAcDc { get; set; } = true;
+
+    public Dictionary<PowerProfileId, ProfileSettings> Profiles { get; set; } = CreateDefaultProfiles();
+
+    public static AppConfig CreateDefault() => new();
+
+    public static Dictionary<PowerProfileId, ProfileSettings> CreateDefaultProfiles() => new()
+    {
+        [PowerProfileId.PowerSaving] = new ProfileSettings
+        {
+            BoostMode = CpuBoostMode.Disabled,
+            MinCpuPercent = 5,
+            MaxCpuPercent = 75,
+            RefreshRateHz = 60,
+        },
+        [PowerProfileId.Quiet] = new ProfileSettings
+        {
+            BoostMode = CpuBoostMode.Disabled,
+            MinCpuPercent = 5,
+            MaxCpuPercent = 100,
+            RefreshRateHz = 144,
+        },
+        [PowerProfileId.Entertainment] = new ProfileSettings
+        {
+            BoostMode = CpuBoostMode.EfficientEnabled,
+            MinCpuPercent = 5,
+            MaxCpuPercent = 100,
+            RefreshRateHz = 144,
+        },
+        [PowerProfileId.Performance] = new ProfileSettings
+        {
+            BoostMode = CpuBoostMode.Enabled,
+            MinCpuPercent = 5,
+            MaxCpuPercent = 100,
+            RefreshRateHz = 144,
+        },
+    };
+
+    public ProfileSettings GetProfile(PowerProfileId id)
+    {
+        if (!Profiles.TryGetValue(id, out ProfileSettings? settings) || settings is null)
+        {
+            settings = CreateDefaultProfiles()[id];
+            Profiles[id] = settings;
+        }
+        settings.Normalize();
+        return settings;
+    }
+
+    public PowerProfileId GetProfileForPowerSource(bool isOnAc) =>
+        isOnAc ? LastAcProfile : LastDcProfile;
+
+    public void RememberProfileForPowerSource(bool isOnAc, PowerProfileId id)
+    {
+        if (isOnAc)
+        {
+            LastAcProfile = id;
+        }
+        else
+        {
+            LastDcProfile = id;
+        }
+    }
+
+    public void Normalize()
+    {
+        if (!Enum.IsDefined(LastAcProfile)) LastAcProfile = PowerProfileId.Quiet;
+        if (!Enum.IsDefined(LastDcProfile)) LastDcProfile = PowerProfileId.PowerSaving;
+
+        Profiles ??= CreateDefaultProfiles();
+        var defaults = CreateDefaultProfiles();
+        foreach (var (id, def) in defaults)
+        {
+            if (!Profiles.TryGetValue(id, out ProfileSettings? existing) || existing is null)
+            {
+                Profiles[id] = def;
+            }
+            else
+            {
+                existing.Normalize();
+            }
+        }
+    }
+
+    public static AppConfig Load(string? path = null)
+    {
+        string filePath = path ?? DefaultConfigPath;
+        if (!File.Exists(filePath))
+        {
+            return CreateDefault();
+        }
+
+        try
+        {
+            string json = File.ReadAllText(filePath);
+            AppConfig? loaded = JsonSerializer.Deserialize<AppConfig>(json, JsonOptions);
+            if (loaded is null)
+            {
+                return CreateDefault();
+            }
+
+            loaded.Normalize();
+            return loaded;
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            return CreateDefault();
+        }
+    }
+
+    public void Save(string? path = null)
+    {
+        Normalize();
+        string filePath = path ?? DefaultConfigPath;
+        string? dir = Path.GetDirectoryName(filePath);
+        if (!string.IsNullOrEmpty(dir))
+        {
+            Directory.CreateDirectory(dir);
+        }
+
+        string tempPath = filePath + ".tmp";
+        string json = JsonSerializer.Serialize(this, JsonOptions);
+        File.WriteAllText(tempPath, json);
+        File.Move(tempPath, filePath, overwrite: true);
+    }
+
+    public static string GetDisplayName(PowerProfileId id) => id switch
+    {
+        PowerProfileId.PowerSaving => "Power Saving",
+        PowerProfileId.Quiet => "Quiet",
+        PowerProfileId.Entertainment => "Entertainment",
+        PowerProfileId.Performance => "Performance",
+        _ => id.ToString(),
+    };
+
+    public static string GetBoostDisplayName(CpuBoostMode mode) => mode switch
+    {
+        CpuBoostMode.Disabled => "Disabled (0)",
+        CpuBoostMode.Enabled => "Enabled (1)",
+        CpuBoostMode.Aggressive => "Aggressive (2)",
+        CpuBoostMode.EfficientEnabled => "Efficient Enabled (3)",
+        CpuBoostMode.EfficientAggressive => "Efficient Aggressive (4)",
+        _ => ((int)mode).ToString(),
+    };
+}

@@ -1,0 +1,316 @@
+<Window x:Class="ProjectCCCAA7P.Views.PopupWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Project CCCAA7P"
+        Width="368"
+        SizeToContent="Height"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Topmost="True"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
+        Deactivated="Window_Deactivated"
+        KeyDown="Window_KeyDown">
+
+    <Border Margin="8"
+            Background="{StaticResource BgRoot}"
+            BorderBrush="{StaticResource BorderSubtle}"
+            BorderThickness="1"
+            CornerRadius="12"
+            Padding="14">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="16" ShadowDepth="4" Opacity="0.45" Color="#000000" />
+        </Border.Effect>
+
+        <StackPanel>
+            <!-- Header -->
+            <Grid Margin="0,0,0,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Project CCCAA7P"
+                               Foreground="{StaticResource TextPrimary}"
+                               FontSize="15"
+                               FontWeight="SemiBold" />
+                    <TextBlock x:Name="SubtitleText"
+                               Text="Aspire A715-59G • Phase 1"
+                               Foreground="{StaticResource TextMuted}"
+                               FontSize="11"
+                               Margin="0,1,0,0" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Background="{StaticResource BgSurface}"
+                            BorderBrush="{StaticResource BorderSubtle}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="8,4"
+                            Margin="0,0,6,0">
+                        <TextBlock x:Name="PowerSourceBadge"
+                                   Text="AC"
+                                   Foreground="{StaticResource TextPrimary}"
+                                   FontSize="11"
+                                   FontWeight="SemiBold" />
+                    </Border>
+                    <Border Background="{StaticResource BgSurface}"
+                            BorderBrush="{StaticResource BorderSubtle}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="8,4">
+                        <TextBlock x:Name="RefreshBadge"
+                                   Text="144 Hz"
+                                   Foreground="{StaticResource AccentBlue}"
+                                   FontSize="11"
+                                   FontWeight="SemiBold" />
+                    </Border>
+                </StackPanel>
+            </Grid>
+
+            <!-- 4 Unified Profiles -->
+            <TextBlock Text="POWER PROFILE"
+                       Foreground="{StaticResource TextMuted}"
+                       FontSize="10.5"
+                       FontWeight="SemiBold"
+                       Margin="2,0,0,6" />
+
+            <UniformGrid Columns="2" Margin="0,0,0,12">
+                <Button x:Name="BtnPowerSaving"
+                        Style="{StaticResource ProfileTileStyle}"
+                        Margin="0,0,4,6"
+                        Click="ProfileButton_Click">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#3DD68C" Margin="0,0,6,0" />
+                            <TextBlock Text="Power Saving" FontSize="12.5" FontWeight="SemiBold" />
+                        </StackPanel>
+                        <TextBlock x:Name="MetaPowerSaving"
+                                   Text="Boost Off • 75% • 60Hz"
+                                   Foreground="{StaticResource TextSecondary}"
+                                   FontSize="10.5"
+                                   Margin="13,2,0,0" />
+                    </StackPanel>
+                </Button>
+
+                <Button x:Name="BtnQuiet"
+                        Style="{StaticResource ProfileTileStyle}"
+                        Margin="4,0,0,6"
+                        Click="ProfileButton_Click">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#4C9AFF" Margin="0,0,6,0" />
+                            <TextBlock Text="Quiet" FontSize="12.5" FontWeight="SemiBold" />
+                        </StackPanel>
+                        <TextBlock x:Name="MetaQuiet"
+                                   Text="Boost Off • 100% • 144Hz"
+                                   Foreground="{StaticResource TextSecondary}"
+                                   FontSize="10.5"
+                                   Margin="13,2,0,0" />
+                    </StackPanel>
+                </Button>
+
+                <Button x:Name="BtnEntertainment"
+                        Style="{StaticResource ProfileTileStyle}"
+                        Margin="0,0,4,0"
+                        Click="ProfileButton_Click">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#F5A623" Margin="0,0,6,0" />
+                            <TextBlock Text="Entertainment" FontSize="12.5" FontWeight="SemiBold" />
+                        </StackPanel>
+                        <TextBlock x:Name="MetaEntertainment"
+                                   Text="Eff. Boost • 100% • 144Hz"
+                                   Foreground="{StaticResource TextSecondary}"
+                                   FontSize="10.5"
+                                   Margin="13,2,0,0" />
+                    </StackPanel>
+                </Button>
+
+                <Button x:Name="BtnPerformance"
+                        Style="{StaticResource ProfileTileStyle}"
+                        Margin="4,0,0,0"
+                        Click="ProfileButton_Click">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#FF5C5C" Margin="0,0,6,0" />
+                            <TextBlock Text="Performance" FontSize="12.5" FontWeight="SemiBold" />
+                        </StackPanel>
+                        <TextBlock x:Name="MetaPerformance"
+                                   Text="Boost On • 100% • 144Hz"
+                                   Foreground="{StaticResource TextSecondary}"
+                                   FontSize="10.5"
+                                   Margin="13,2,0,0" />
+                    </StackPanel>
+                </Button>
+            </UniformGrid>
+
+            <!-- Active Profile Windows Overrides -->
+            <Border Background="{StaticResource BgSurface}"
+                    BorderBrush="{StaticResource BorderSubtle}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="12"
+                    Margin="0,0,0,10">
+                <StackPanel>
+                    <Grid Margin="0,0,0,10">
+                        <TextBlock x:Name="OverridesHeader"
+                                   Text="QUIET OVERRIDES"
+                                   Foreground="{StaticResource TextMuted}"
+                                   FontSize="10.5"
+                                   FontWeight="SemiBold"
+                                   VerticalAlignment="Center" />
+                        <Button Content="Reset"
+                                Style="{StaticResource GhostButtonStyle}"
+                                HorizontalAlignment="Right"
+                                Padding="6,2"
+                                Click="ResetProfile_Click" />
+                    </Grid>
+
+                    <!-- CPU Boost Mode -->
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="92" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="CPU Boost"
+                                   Foreground="{StaticResource TextSecondary}"
+                                   FontSize="12"
+                                   VerticalAlignment="Center" />
+                        <ComboBox x:Name="BoostCombo"
+                                  Grid.Column="1"
+                                  Style="{StaticResource DarkComboBoxStyle}"
+                                  SelectionChanged="BoostCombo_SelectionChanged" />
+                    </Grid>
+
+                    <!-- Min CPU % -->
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="92" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="38" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="CPU Min"
+                                   Foreground="{StaticResource TextSecondary}"
+                                   FontSize="12"
+                                   VerticalAlignment="Center" />
+                        <Slider x:Name="MinCpuSlider"
+                                Grid.Column="1"
+                                Minimum="5"
+                                Maximum="100"
+                                TickFrequency="5"
+                                IsSnapToTickEnabled="True"
+                                VerticalAlignment="Center"
+                                ValueChanged="CpuSlider_ValueChanged"
+                                Thumb.DragCompleted="CpuSlider_DragCompleted"
+                                PreviewMouseLeftButtonUp="CpuSlider_Commit"
+                                KeyUp="CpuSlider_KeyUp" />
+                        <TextBlock x:Name="MinCpuValueText"
+                                   Grid.Column="2"
+                                   Text="5%"
+                                   Foreground="{StaticResource TextPrimary}"
+                                   FontSize="12"
+                                   HorizontalAlignment="Right"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+
+                    <!-- Max CPU % -->
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="92" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="38" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="CPU Max"
+                                   Foreground="{StaticResource TextSecondary}"
+                                   FontSize="12"
+                                   VerticalAlignment="Center" />
+                        <Slider x:Name="MaxCpuSlider"
+                                Grid.Column="1"
+                                Minimum="5"
+                                Maximum="100"
+                                TickFrequency="5"
+                                IsSnapToTickEnabled="True"
+                                VerticalAlignment="Center"
+                                ValueChanged="CpuSlider_ValueChanged"
+                                Thumb.DragCompleted="CpuSlider_DragCompleted"
+                                PreviewMouseLeftButtonUp="CpuSlider_Commit"
+                                KeyUp="CpuSlider_KeyUp" />
+                        <TextBlock x:Name="MaxCpuValueText"
+                                   Grid.Column="2"
+                                   Text="100%"
+                                   Foreground="{StaticResource TextPrimary}"
+                                   FontSize="12"
+                                   HorizontalAlignment="Right"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+
+                    <!-- Display Refresh Rate -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="92" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Refresh Rate"
+                                   Foreground="{StaticResource TextSecondary}"
+                                   FontSize="12"
+                                   VerticalAlignment="Center" />
+                        <WrapPanel x:Name="RefreshRatesPanel"
+                                   Grid.Column="1"
+                                   Orientation="Horizontal" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- AC / Battery Auto-Switch -->
+            <Border Background="{StaticResource BgSurface}"
+                    BorderBrush="{StaticResource BorderSubtle}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="12,9"
+                    Margin="0,0,0,10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <CheckBox x:Name="AutoSwitchCheckBox"
+                              Grid.Column="0"
+                              Style="{StaticResource DarkCheckBoxStyle}"
+                              Content="AC / Battery auto-switch"
+                              Checked="AutoSwitchCheckBox_Changed"
+                              Unchecked="AutoSwitchCheckBox_Changed" />
+                    <TextBlock x:Name="AcDcSummaryText"
+                               Grid.Column="1"
+                               Text="AC: Quiet | DC: Saving"
+                               Foreground="{StaticResource TextMuted}"
+                               FontSize="10.5"
+                               Margin="8,0,0,0"
+                               VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <!-- Footer -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="StatusText"
+                           Text="Ready (Windows controls active; EC wired in Phase 2)"
+                           Foreground="{StaticResource TextMuted}"
+                           FontSize="10.5"
+                           TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center"
+                           Margin="2,0,8,0" />
+                <Button Grid.Column="1"
+                        Content="Quit"
+                        Style="{StaticResource GhostButtonStyle}"
+                        Click="Quit_Click" />
+            </Grid>
+        </StackPanel>
+    </Border>
+</Window>
