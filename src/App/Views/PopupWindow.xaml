@@ -14,15 +14,12 @@
         Deactivated="Window_Deactivated"
         KeyDown="Window_KeyDown">
 
-    <Border Margin="8"
+    <Border Margin="4"
             Background="{StaticResource BgRoot}"
-            BorderBrush="{StaticResource BorderSubtle}"
+            BorderBrush="#353E4E"
             BorderThickness="1"
             CornerRadius="12"
             Padding="13">
-        <Border.Effect>
-            <DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.45" Color="#000000" />
-        </Border.Effect>
 
         <StackPanel>
             <!-- Header -->
@@ -417,32 +414,47 @@
                 </StackPanel>
             </Border>
 
-            <!-- AC / Battery Auto-Switch -->
+            <!-- Settings: AC/DC Auto-Switch, Hotkey + OSD, Task Scheduler Auto-Start -->
             <Border Background="{StaticResource BgSurface}"
                     BorderBrush="{StaticResource BorderSubtle}"
                     BorderThickness="1"
                     CornerRadius="8"
-                    Padding="11,7"
+                    Padding="11,8"
                     Margin="0,0,0,8">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <CheckBox x:Name="AutoSwitchCheckBox"
-                              Grid.Column="0"
+                <StackPanel>
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <CheckBox x:Name="AutoSwitchCheckBox"
+                                  Grid.Column="0"
+                                  Style="{StaticResource DarkCheckBoxStyle}"
+                                  Content="AC / Battery auto-switch"
+                                  Checked="AutoSwitchCheckBox_Changed"
+                                  Unchecked="AutoSwitchCheckBox_Changed" />
+                        <TextBlock x:Name="AcDcSummaryText"
+                                   Grid.Column="1"
+                                   Text="AC: Quiet | DC: Saving"
+                                   Foreground="{StaticResource TextMuted}"
+                                   FontSize="10"
+                                   Margin="8,0,0,0"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+
+                    <CheckBox x:Name="HotkeyOsdCheckBox"
                               Style="{StaticResource DarkCheckBoxStyle}"
-                              Content="AC / Battery auto-switch"
-                              Checked="AutoSwitchCheckBox_Changed"
-                              Unchecked="AutoSwitchCheckBox_Changed" />
-                    <TextBlock x:Name="AcDcSummaryText"
-                               Grid.Column="1"
-                               Text="AC: Quiet | DC: Saving"
-                               Foreground="{StaticResource TextMuted}"
-                               FontSize="10"
-                               Margin="8,0,0,0"
-                               VerticalAlignment="Center" />
-                </Grid>
+                              Content="Profile hotkey (Ctrl+Alt+P) &amp; OSD"
+                              Margin="0,0,0,6"
+                              Checked="HotkeyOsdCheckBox_Changed"
+                              Unchecked="HotkeyOsdCheckBox_Changed" />
+
+                    <CheckBox x:Name="AutoStartCheckBox"
+                              Style="{StaticResource DarkCheckBoxStyle}"
+                              Content="Start minimized on login (Task Scheduler)"
+                              Checked="AutoStartCheckBox_Changed"
+                              Unchecked="AutoStartCheckBox_Changed" />
+                </StackPanel>
             </Border>
 
             <!-- Footer -->

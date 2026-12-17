@@ -33,4 +33,27 @@ public sealed class DisplayAndPowerTests
         Assert.True(info.CurrentHz > 0);
         Assert.Contains(info.CurrentHz, info.SupportedRates);
     }
+
+    [Fact]
+    public void StartupManager_BuildsQuotedSchtasksArgumentsAndValidatesExePath()
+    {
+        string args = StartupManager.BuildCreateArguments(@"C:\Tools\My App\ProjectCCCAA7P.exe", highestPrivileges: true);
+        Assert.Contains("/SC ONLOGON", args);
+        Assert.Contains("/RL HIGHEST", args);
+        Assert.Contains("--minimized", args);
+        Assert.Contains("ProjectCCCAA7P.exe", args);
+
+        Assert.False(StartupManager.IsValidExecutablePath(""));
+        Assert.False(StartupManager.IsValidExecutablePath(@"C:\does-not-exist\fake.exe"));
+        Assert.False(StartupManager.IsValidExecutablePath(@"C:\bad""quote\app.exe"));
+    }
+
+    [Fact]
+    public void AppConfig_CyclesAllFourProfiles()
+    {
+        Assert.Equal(ClevoCore.Models.PowerProfileId.Quiet, ClevoCore.Models.AppConfig.GetNextProfile(ClevoCore.Models.PowerProfileId.PowerSaving));
+        Assert.Equal(ClevoCore.Models.PowerProfileId.Entertainment, ClevoCore.Models.AppConfig.GetNextProfile(ClevoCore.Models.PowerProfileId.Quiet));
+        Assert.Equal(ClevoCore.Models.PowerProfileId.Performance, ClevoCore.Models.AppConfig.GetNextProfile(ClevoCore.Models.PowerProfileId.Entertainment));
+        Assert.Equal(ClevoCore.Models.PowerProfileId.PowerSaving, ClevoCore.Models.AppConfig.GetNextProfile(ClevoCore.Models.PowerProfileId.Performance));
+    }
 }

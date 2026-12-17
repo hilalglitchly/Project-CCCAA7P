@@ -28,6 +28,7 @@ public partial class PopupWindow : Window
     private readonly Dictionary<PowerProfileId, (Button Tile, TextBlock Meta)> _tiles;
     private readonly Button[] _kbLevelButtons;
     private bool _isBinding = true;
+    private bool _autoStartEnabled;
     private long _lastDeactivatedTick;
 
     private int _kbLevel = 1;
@@ -62,6 +63,7 @@ public partial class PopupWindow : Window
 
     public void ShowNearTray()
     {
+        _autoStartEnabled = StartupManager.IsAutoStartEnabled();
         RefreshView();
 
         if (!IsVisible)
@@ -165,6 +167,8 @@ public partial class PopupWindow : Window
 
             AutoSwitchCheckBox.IsChecked = config.AutoSwitchAcDc;
             AcDcSummaryText.Text = $"AC: {ShortName(config.LastAcProfile)} | DC: {ShortName(config.LastDcProfile)}";
+            HotkeyOsdCheckBox.IsChecked = config.EnableGlobalHotkey;
+            AutoStartCheckBox.IsChecked = _autoStartEnabled;
 
             RefreshTelemetryOnly();
 
@@ -442,6 +446,20 @@ public partial class PopupWindow : Window
     {
         if (_isBinding) return;
         _app.SetAutoSwitchAcDc(AutoSwitchCheckBox.IsChecked == true);
+    }
+
+    private void HotkeyOsdCheckBox_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_isBinding) return;
+        _app.SetHotkeyAndOsd(HotkeyOsdCheckBox.IsChecked == true);
+    }
+
+    private void AutoStartCheckBox_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_isBinding) return;
+        _app.SetAutoStart(AutoStartCheckBox.IsChecked == true);
+        _autoStartEnabled = StartupManager.IsAutoStartEnabled();
+        RefreshView();
     }
 
     private void Quit_Click(object sender, RoutedEventArgs e) => _app.ShutdownApp();

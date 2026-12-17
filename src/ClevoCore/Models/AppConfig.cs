@@ -67,6 +67,9 @@ public sealed class AppConfig
     public bool EnableKeyboardBacklight { get; set; } = true;
     public bool EnableFlexiCharger { get; set; } = true;
 
+    public bool EnableGlobalHotkey { get; set; } = true;
+    public bool ShowOsd { get; set; } = true;
+
     public Dictionary<PowerProfileId, ProfileSettings> Profiles { get; set; } = CreateDefaultProfiles();
 
     public static AppConfig CreateDefault() => new();
@@ -194,6 +197,15 @@ public sealed class AppConfig
         File.WriteAllText(tempPath, json);
         File.Move(tempPath, filePath, overwrite: true);
     }
+
+    public static PowerProfileId GetNextProfile(PowerProfileId current) => current switch
+    {
+        PowerProfileId.PowerSaving => PowerProfileId.Quiet,
+        PowerProfileId.Quiet => PowerProfileId.Entertainment,
+        PowerProfileId.Entertainment => PowerProfileId.Performance,
+        PowerProfileId.Performance => PowerProfileId.PowerSaving,
+        _ => PowerProfileId.Quiet,
+    };
 
     public static string GetDisplayName(PowerProfileId id) => id switch
     {

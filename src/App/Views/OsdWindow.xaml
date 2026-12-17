@@ -1,0 +1,41 @@
+<Window x:Class="ProjectCCCAA7P.Views.OsdWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        SizeToContent="WidthAndHeight"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Focusable="False"
+        IsHitTestVisible="False"
+        Topmost="True"
+        FontFamily="Segoe UI Variable Text, Segoe UI">
+
+    <Border Background="#EB14171C"
+            BorderBrush="#394354"
+            BorderThickness="1"
+            CornerRadius="10"
+            Padding="14,9">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Ellipse x:Name="AccentDot"
+                     Width="9"
+                     Height="9"
+                     Fill="#4C9AFF"
+                     Margin="0,0,10,0"
+                     VerticalAlignment="Center" />
+            <StackPanel>
+                <TextBlock x:Name="TitleText"
+                           Text="Quiet"
+                           Foreground="#F2F5FA"
+                           FontSize="13"
+                           FontWeight="SemiBold" />
+                <TextBlock x:Name="DetailText"
+                           Text="Boost Off • 144Hz"
+                           Foreground="#9AA4B5"
+                           FontSize="10.5" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

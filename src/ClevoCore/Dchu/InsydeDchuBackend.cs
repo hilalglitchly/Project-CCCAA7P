@@ -67,24 +67,24 @@ public sealed class InsydeDchuBackend : IDchuBackend
             return null;
         }
 
-        string fullPath = Path.GetFullPath(dllPath);
-        if (!File.Exists(fullPath))
+        string? resolvedPath = ResolveDllPath(dllPath);
+        if (resolvedPath is null)
         {
-            errorMessage = $"InsydeDCHU.dll not found at '{fullPath}'.";
+            errorMessage = $"InsydeDCHU.dll not found at '{dllPath}' or acpibridge1 DriverStore.";
             return null;
         }
 
-        nint handle = LoadLibraryExW(fullPath, 0, LoadLibrarySearchDllLoadDir | LoadLibrarySearchDefaultDirs);
+        nint handle = LoadLibraryExW(resolvedPath, 0, LoadLibrarySearchDllLoadDir | LoadLibrarySearchDefaultDirs);
         if (handle == 0)
         {
             int err = Marshal.GetLastWin32Error();
-            errorMessage = $"LoadLibraryExW failed for '{fullPath}' (Win32 error {err}).";
+            errorMessage = $"LoadLibraryExW failed for '{resolvedPath}' (Win32 error {err}).";
             return null;
         }
 
         try
         {
-            return new InsydeDchuBackend(fullPath, handle, commandMap ?? DeviceCommandMap.AspireA715_59G);
+            return new InsydeDchuBackend(resolvedPath, handle, commandMap ?? DeviceCommandMap.AspireA715_59G);
         }
         catch (Exception ex)
         {
@@ -92,6 +92,44 @@ public sealed class InsydeDchuBackend : IDchuBackend
             errorMessage = ex.Message;
             return null;
         }
+    }
+
+    /// <summary>
+    /// Resolves InsydeDCHU.dll preferring the explicit path, then app folder, then the signed acpibridge1 DriverStore
+    /// package so the app survives uninstalling the Control Center 3.0 UWP package.
+    /// </summary>
+    public static string? ResolveDllPath(string? preferredPath = DefaultDllPath)
+    {
+        if (!string.IsNullOrWhiteSpace(preferredPath))
+        {
+            string full = Path.GetFullPath(preferredPath);
+            if (File.Exists(full)) return full;
+        }
+
+        string localCopy = Path.Combine(AppContext.BaseDirectory, "InsydeDCHU.dll");
+        if (File.Exists(localCopy)) return localCopy;
+
+        string driverStore = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+            "System32", "DriverStore", "FileRepository");
+
+        if (Directory.Exists(driverStore))
+        {
+            try
+            {
+                return Directory.EnumerateDirectories(driverStore, "acpibridge1.inf_*")
+                    .Select(dir => Path.Combine(dir, "InsydeDCHU.dll"))
+                    .Where(File.Exists)
+                    .OrderByDescending(File.GetLastWriteTimeUtc)
+                    .FirstOrDefault();
+            }
+            catch
+            {
+                // Ignore DriverStore enumeration failures on locked-down hosts.
+            }
+        }
+
+        return null;
     }
 
     public EcTelemetry ReadTelemetry()

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Threading;
 using ClevoCore.Dchu;
@@ -16,7 +18,9 @@ public partial class App : System.Windows.Application
 
     private Mutex? _instanceMutex;
     private TrayIconService? _tray;
+    private GlobalHotkeyService? _hotkey;
     private PopupWindow? _popup;
+    private OsdWindow? _osd;
     private DispatcherTimer? _telemetryTimer;
 
     public AppConfig Config { get; private set; } = AppConfig.CreateDefault();
@@ -62,8 +66,12 @@ public partial class App : System.Windows.Application
 
         _tray = new TrayIconService();
         _tray.TogglePopupRequested += TogglePopup;
-        _tray.ProfileSelected += id => SelectProfile(id, rememberForCurrentPowerSource: true);
+        _tray.ProfileSelected += id => SelectProfile(id, rememberForCurrentPowerSource: true, showOsd: Config.ShowOsd);
         _tray.ExitRequested += ShutdownApp;
+
+        _hotkey = new GlobalHotkeyService();
+        _hotkey.HotkeyPressed += OnCycleProfileHotkey;
+        _hotkey.SetEnabled(Config.EnableGlobalHotkey);
 
         // Apply remembered profile for current AC/DC state; keep fan safe in Auto on startup unless user saved Custom/Max.
         SelectProfile(ActiveProfile, rememberForCurrentPowerSource: false);
@@ -80,6 +88,7 @@ public partial class App : System.Windows.Application
         else
         {
             UpdatePollingTimerState();
+            TrimWorkingSet();
         }
     }
 
@@ -108,11 +117,15 @@ public partial class App : System.Windows.Application
         UpdatePollingTimerState();
     }
 
-    public void OnPopupHidden() => UpdatePollingTimerState();
+    public void OnPopupHidden()
+    {
+        UpdatePollingTimerState();
+        TrimWorkingSet();
+    }
 
     private PopupWindow GetOrCreatePopup() => _popup ??= new PopupWindow(this);
 
-    public void SelectProfile(PowerProfileId id, bool rememberForCurrentPowerSource)
+    public void SelectProfile(PowerProfileId id, bool rememberForCurrentPowerSource, bool showOsd = false)
     {
         LastPowerSource = SafeGetPowerSource();
         ActiveProfile = id;
@@ -125,6 +138,38 @@ public partial class App : System.Windows.Application
 
         string status = ApplyCurrentProfileSettings();
         _popup?.RefreshView(status);
+
+        if (showOsd && Config.ShowOsd)
+        {
+            ProfileSettings s = Config.GetProfile(id);
+            string detail = $"{AppConfig.GetBoostDisplayName(s.BoostMode)} • {s.RefreshRateHz}Hz";
+            (_osd ??= new OsdWindow()).ShowProfile(id, detail);
+        }
+    }
+
+    public void SetHotkeyAndOsd(bool enabled)
+    {
+        Config.EnableGlobalHotkey = enabled;
+        Config.ShowOsd = enabled;
+        TrySaveConfig();
+
+        bool ok = _hotkey?.SetEnabled(enabled) ?? true;
+        string msg = enabled
+            ? (ok ? "Global hotkey Ctrl+Alt+P & OSD enabled." : "Ctrl+Alt+P is already used by another app.")
+            : "Global hotkey & OSD disabled.";
+        _popup?.RefreshView(msg);
+    }
+
+    public void SetAutoStart(bool enabled)
+    {
+        var (ok, message) = StartupManager.SetAutoStart(enabled, Environment.ProcessPath, highestPrivileges: true);
+        _popup?.RefreshView(ok ? message : $"Auto-start: {message}");
+    }
+
+    private void OnCycleProfileHotkey()
+    {
+        PowerProfileId next = AppConfig.GetNextProfile(ActiveProfile);
+        SelectProfile(next, rememberForCurrentPowerSource: true, showOsd: true);
     }
 
     public void UpdateActiveProfileOverrides(Action<ProfileSettings> mutate)
@@ -358,6 +403,19 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        if (e.Mode == PowerModes.Resume)
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                LastPowerSource = SafeGetPowerSource();
+                PowerProfileId target = Config.AutoSwitchAcDc
+                    ? Config.GetProfileForPowerSource(LastPowerSource.IsOnAc)
+                    : ActiveProfile;
+                SelectProfile(target, rememberForCurrentPowerSource: false);
+            });
+            return;
+        }
+
         if (e.Mode != PowerModes.StatusChange) return;
 
         Dispatcher.BeginInvoke(() =>
@@ -368,7 +426,7 @@ public partial class App : System.Windows.Application
             if (LastPowerSource.IsOnAc != previousAc && Config.AutoSwitchAcDc)
             {
                 PowerProfileId target = Config.GetProfileForPowerSource(LastPowerSource.IsOnAc);
-                SelectProfile(target, rememberForCurrentPowerSource: false);
+                SelectProfile(target, rememberForCurrentPowerSource: false, showOsd: Config.ShowOsd);
             }
             else if (_popup?.IsVisible == true)
             {
@@ -422,9 +480,27 @@ public partial class App : System.Windows.Application
         FanSafetyGuard.TryRevertToAuto(DchuBackend);
         DchuBackend?.Dispose();
 
+        _hotkey?.Dispose();
         _tray?.Dispose();
+        _osd?.Close();
         _popup?.Close();
         _instanceMutex?.Dispose();
         base.OnExit(e);
     }
+
+    private static void TrimWorkingSet()
+    {
+        try
+        {
+            GC.Collect(2, GCCollectionMode.Optimized, blocking: false);
+            EmptyWorkingSet(Process.GetCurrentProcess().Handle);
+        }
+        catch
+        {
+            // Best-effort idle memory trim only.
+        }
+    }
+
+    [DllImport("psapi.dll", SetLastError = true)]
+    private static extern bool EmptyWorkingSet(nint hProcess);
 }
