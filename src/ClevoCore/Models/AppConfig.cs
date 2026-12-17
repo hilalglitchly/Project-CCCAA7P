@@ -1,5 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using ClevoCore.Dchu;
+using ClevoCore.Safety;
 
 namespace ClevoCore.Models;
 
@@ -56,6 +58,14 @@ public sealed class AppConfig
     public PowerProfileId LastAcProfile { get; set; } = PowerProfileId.Quiet;
     public PowerProfileId LastDcProfile { get; set; } = PowerProfileId.PowerSaving;
     public bool AutoSwitchAcDc { get; set; } = true;
+
+    public FanMode FanMode { get; set; } = FanMode.Auto;
+    public FanCurvePoint[] CustomCpuCurve { get; set; } = FanSafetyGuard.DefaultCpuCurve;
+    public FanCurvePoint[] CustomGpuCurve { get; set; } = FanSafetyGuard.DefaultGpuCurve;
+
+    // Verified on Aspire A715-59G in Phase 0; toggleable per device capability.
+    public bool EnableKeyboardBacklight { get; set; } = true;
+    public bool EnableFlexiCharger { get; set; } = true;
 
     public Dictionary<PowerProfileId, ProfileSettings> Profiles { get; set; } = CreateDefaultProfiles();
 
@@ -123,6 +133,10 @@ public sealed class AppConfig
     {
         if (!Enum.IsDefined(LastAcProfile)) LastAcProfile = PowerProfileId.Quiet;
         if (!Enum.IsDefined(LastDcProfile)) LastDcProfile = PowerProfileId.PowerSaving;
+        if (!Enum.IsDefined(FanMode)) FanMode = FanMode.Auto;
+
+        CustomCpuCurve = FanSafetyGuard.SanitizeCurve(CustomCpuCurve);
+        CustomGpuCurve = FanSafetyGuard.SanitizeCurve(CustomGpuCurve);
 
         Profiles ??= CreateDefaultProfiles();
         var defaults = CreateDefaultProfiles();

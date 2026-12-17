@@ -112,8 +112,12 @@ Confirmed via live `DchuProbe watch` diffs against CC 3.0 clicks:
   - `0x05` — Custom (Offset/Linear)
   - `0x06` — Custom (EC 4-point Fan Table)
 - **Set Fan Duty Offset:** `SetDCHU_Data(0x79, [duty255, 0x00, 0x00, 0x0E], 4)` where `duty255 = (byte)Math.Round(255.0 * pct / 100.0)`
-- **Set EC-Native Custom Fan Curve (`0x0E`):** `SetDCHU_Data(0x0E, byte[256], 256)` (`CC40.exe 0x060001AF`).
-  - *Status:* Byte indices `0x02..0x1F` are populated by `0x060001AF`; exact field mapping for `buf[0x02..0x1F]` is **pending final Phase 2 verification** before enabling EC-native custom curve writes.
+- **Set EC-Native Custom Fan Curve (`0x0E`):** `SetDCHU_Data(0x0E, byte[256], 256)` (`CC40.exe 0x060001AF` & `0x060001B1`).
+  - `buf[0x02..0x05]` = CPU `(t1, duty1Byte, t2, duty2Byte)` where `dutyByte = Math.Round(pct * 2.55)`
+  - `buf[0x06..0x09]` = GPU `(t1, duty1Byte, t2, duty2Byte)`
+  - `buf[0x0E..0x13]` = CPU 3× big-endian `uint16` slopes: `Math.Round(((d[k+1] - d[k]) / (t[k+1] - t[k])) * 2.55 * 16.0)`
+  - `buf[0x14..0x19]` = GPU 3× big-endian `uint16` slopes
+  - Follow with `SetDCHU_Data(0x79, [0x06, 0x00, 0x00, 0x01], 4)` to activate custom fan table.
 
 ### 3.3 Keyboard Backlight (`CC40.exe 0x06000157`, `0x06000159`, `0x06000046`)
 - **Supported on Aspire A715-59G:** Yes (`Kb_Type = 0x06`, single-zone RGB, 4 brightness steps + Off).

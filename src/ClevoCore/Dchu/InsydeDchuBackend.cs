@@ -1,0 +1,274 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using ClevoCore.Models;
+
+namespace ClevoCore.Dchu;
+
+/// <summary>
+/// Thread-safe x64 P/Invoke backend for Clevo's signed acpibridge1 / InsydeDCHU.dll userspace bridge.
+/// </summary>
+public sealed class InsydeDchuBackend : IDchuBackend
+{
+    public const string DefaultDllPath = @"C:\Program Files (x86)\ControlCenter\DCHU\InsydeDCHU.dll";
+
+    private const uint LoadLibrarySearchDllLoadDir = 0x00000100;
+    private const uint LoadLibrarySearchDefaultDirs = 0x00001000;
+
+    private readonly object _sync = new();
+    private readonly nint _handle;
+    private readonly GetDchuDataBufferDelegate _getBuffer;
+    private readonly SetDchuDataDelegate _setData;
+    private readonly SetDchuDataExDelegate _setDataEx;
+    private readonly ReadAppSettingsDelegate _readAppSettings;
+    private readonly WriteAppSettingsDelegate _writeAppSettings;
+    private bool _disposed;
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    private delegate int GetDchuDataBufferDelegate(int command, ref byte buffer);
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    private delegate int SetDchuDataDelegate(int command, byte[] buffer, int length);
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    private delegate int SetDchuDataExDelegate(int command, byte[] buffer, int length, ref byte outputBuffer);
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    private delegate int ReadAppSettingsDelegate(int page, int offset, int length, ref byte buffer);
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    private delegate int WriteAppSettingsDelegate(int page, int offset, int length, ref byte buffer);
+
+    public bool IsAvailable => !_disposed && _handle != 0;
+    public DeviceCommandMap CommandMap { get; }
+    public string DllPath { get; }
+
+    private InsydeDchuBackend(string dllPath, nint handle, DeviceCommandMap commandMap)
+    {
+        DllPath = dllPath;
+        _handle = handle;
+        CommandMap = commandMap;
+
+        _getBuffer = BindExport<GetDchuDataBufferDelegate>("GetDCHU_Data_Buffer");
+        _setData = BindExport<SetDchuDataDelegate>("SetDCHU_Data");
+        _setDataEx = BindExport<SetDchuDataExDelegate>("SetDCHU_DataEx");
+        _readAppSettings = BindExport<ReadAppSettingsDelegate>("ReadAppSettings");
+        _writeAppSettings = BindExport<WriteAppSettingsDelegate>("WriteAppSettings");
+    }
+
+    public static InsydeDchuBackend? TryLoad(
+        out string? errorMessage,
+        string dllPath = DefaultDllPath,
+        DeviceCommandMap? commandMap = null)
+    {
+        errorMessage = null;
+        if (!Environment.Is64BitProcess)
+        {
+            errorMessage = "InsydeDCHU.dll requires an x64 process.";
+            return null;
+        }
+
+        string fullPath = Path.GetFullPath(dllPath);
+        if (!File.Exists(fullPath))
+        {
+            errorMessage = $"InsydeDCHU.dll not found at '{fullPath}'.";
+            return null;
+        }
+
+        nint handle = LoadLibraryExW(fullPath, 0, LoadLibrarySearchDllLoadDir | LoadLibrarySearchDefaultDirs);
+        if (handle == 0)
+        {
+            int err = Marshal.GetLastWin32Error();
+            errorMessage = $"LoadLibraryExW failed for '{fullPath}' (Win32 error {err}).";
+            return null;
+        }
+
+        try
+        {
+            return new InsydeDchuBackend(fullPath, handle, commandMap ?? DeviceCommandMap.AspireA715_59G);
+        }
+        catch (Exception ex)
+        {
+            NativeLibrary.Free(handle);
+            errorMessage = ex.Message;
+            return null;
+        }
+    }
+
+    public EcTelemetry ReadTelemetry()
+    {
+        byte[] buf = ReadBuffer(CommandMap.CmdReadTelemetry);
+        return CommandMap.DecodeTelemetry(buf);
+    }
+
+    public PowerProfileId? ReadPowerMode()
+    {
+        byte[] data = ReadApp(CommandMap.AppPageState, CommandMap.AppOffsetPowerMode, 1);
+        return CommandMap.DecodePowerModeByte(data[0]);
+    }
+
+    public void SetPowerMode(PowerProfileId profile)
+    {
+        byte modeByte = CommandMap.ToEcPowerModeByte(profile);
+        byte[] payload = CommandMap.EncodePowerModePayload(profile);
+
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            _setData(CommandMap.CmdMasterControl, payload, payload.Length);
+
+            // Keep AppSettings page 1 mirrors synchronized with EC state (matches CC 3.0).
+            byte[] mirror = [modeByte];
+            _writeAppSettings(CommandMap.AppPageState, CommandMap.AppOffsetPowerMode, 1, ref mirror[0]);
+            _writeAppSettings(CommandMap.AppPageState, CommandMap.AppOffsetPowerModeMirror, 1, ref mirror[0]);
+        }
+    }
+
+    public EcFanCurves ReadFanCurves()
+    {
+        byte[] buf = ReadBuffer(CommandMap.CmdReadFanTable);
+        return CommandMap.DecodeFanCurves(buf);
+    }
+
+    public byte ReadEcThermalFlag()
+    {
+        byte[] buf = ReadBuffer(CommandMap.CmdReadFanTable);
+        return buf[0x0E];
+    }
+
+    public void SetFanMode(FanMode mode)
+    {
+        byte[] payload = CommandMap.EncodeFanModePayload(mode);
+        byte appByte = CommandMap.ToEcFanModeByte(mode);
+
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            _setData(CommandMap.CmdMasterControl, payload, payload.Length);
+
+            byte[] mirror = [appByte];
+            _writeAppSettings(CommandMap.AppPageFan, CommandMap.AppOffsetFanMode, 1, ref mirror[0]);
+        }
+    }
+
+    public void SetCustomFanCurves(FanCurvePoint[] cpuCurve, FanCurvePoint[] gpuCurve)
+    {
+        byte[] table = CommandMap.EncodeCustomFanCurveBuffer(cpuCurve, gpuCurve);
+        byte[] customModePayload = CommandMap.EncodeFanModePayload(FanMode.Custom);
+        byte appByte = CommandMap.ToEcFanModeByte(FanMode.Custom);
+
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            _setData(CommandMap.CmdWriteCustomFanTable, table, table.Length);
+            _setData(CommandMap.CmdMasterControl, customModePayload, customModePayload.Length);
+
+            byte[] mirror = [appByte];
+            _writeAppSettings(CommandMap.AppPageFan, CommandMap.AppOffsetFanMode, 1, ref mirror[0]);
+        }
+    }
+
+    public FlexiChargerMode? ReadFlexiCharger()
+    {
+        byte[] data = ReadApp(CommandMap.AppPageState, CommandMap.AppOffsetFlexiCharger, 1);
+        return CommandMap.DecodeFlexiChargerByte(data[0]);
+    }
+
+    public void SetFlexiCharger(FlexiChargerMode mode)
+    {
+        byte[] payload = CommandMap.EncodeFlexiChargerPayload(mode);
+        byte[] outBuf = new byte[CommandMap.BufferSize];
+        byte[] appByte = [CommandMap.ToAppFlexiChargerByte(mode)];
+
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            _setDataEx(CommandMap.CmdFlexiChargerEx, payload, payload.Length, ref outBuf[0]);
+            _writeAppSettings(CommandMap.AppPageState, CommandMap.AppOffsetFlexiCharger, 1, ref appByte[0]);
+        }
+    }
+
+    public KeyboardBacklightState ReadKeyboardBacklight()
+    {
+        byte[] page2 = ReadApp(CommandMap.AppPageKeyboard, 0, 96);
+        int level = Math.Clamp((int)page2[CommandMap.AppOffsetKbBrightness], 0, 4);
+        bool enabled = level > 0;
+        byte g = page2[CommandMap.AppOffsetKbGrb];
+        byte r = page2[CommandMap.AppOffsetKbGrb + 1];
+        byte b = page2[CommandMap.AppOffsetKbGrb + 2];
+        return new KeyboardBacklightState(enabled, level, r, g, b);
+    }
+
+    public void SetKeyboardBacklight(bool enabled, int brightnessLevel, byte r, byte g, byte b)
+    {
+        int clampedLevel = enabled ? Math.Clamp(brightnessLevel, 1, 4) : 0;
+        byte[] enablePayload = CommandMap.EncodeKeyboardEnabledPayload(enabled);
+        byte[] brightnessPayload = CommandMap.EncodeKeyboardBrightnessPayload(clampedLevel);
+        byte[] colorPayload = CommandMap.EncodeKeyboardColorPayload(r, g, b);
+
+        byte[] levelMirror = [(byte)clampedLevel];
+        byte[] grbMirror = [g, r, b];
+
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            _setData(CommandMap.CmdMasterControl, enablePayload, enablePayload.Length);
+            _setData(CommandMap.CmdKeyboardLed, brightnessPayload, brightnessPayload.Length);
+            if (enabled)
+            {
+                _setData(CommandMap.CmdKeyboardLed, colorPayload, colorPayload.Length);
+            }
+
+            _writeAppSettings(CommandMap.AppPageKeyboard, CommandMap.AppOffsetKbBrightness, 1, ref levelMirror[0]);
+            _writeAppSettings(CommandMap.AppPageKeyboard, CommandMap.AppOffsetKbGrb, 3, ref grbMirror[0]);
+        }
+    }
+
+    private byte[] ReadBuffer(int command)
+    {
+        byte[] buffer = new byte[CommandMap.BufferSize];
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            _getBuffer(command, ref buffer[0]);
+        }
+        return buffer;
+    }
+
+    private byte[] ReadApp(int page, int offset, int length)
+    {
+        byte[] buffer = new byte[length];
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            _readAppSettings(page, offset, length, ref buffer[0]);
+        }
+        return buffer;
+    }
+
+    private T BindExport<T>(string exportName) where T : Delegate
+    {
+        if (!NativeLibrary.TryGetExport(_handle, exportName, out nint addr))
+        {
+            throw new EntryPointNotFoundException($"Export '{exportName}' not found in '{DllPath}'.");
+        }
+        return Marshal.GetDelegateForFunctionPointer<T>(addr);
+    }
+
+    private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
+
+    public void Dispose()
+    {
+        lock (_sync)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            if (_handle != 0)
+            {
+                NativeLibrary.Free(_handle);
+            }
+        }
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern nint LoadLibraryExW(string lpLibFileName, nint hFile, uint dwFlags);
+}
