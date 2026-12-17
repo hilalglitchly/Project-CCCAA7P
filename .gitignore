@@ -1,0 +1,24 @@
+# Build results
+bin/
+obj/
+out/
+publish/
+
+# Visual Studio / IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Test results & logs
+TestResults/
+*.trx
+*.log
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store
