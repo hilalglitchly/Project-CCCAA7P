@@ -38,6 +38,7 @@ public partial class App : System.Windows.Application
     public PowerProfileId ActiveProfile { get; private set; } = PowerProfileId.Quiet;
     public FanMode ActiveFanMode { get; private set; } = FanMode.Auto;
     public int ActiveFanOffsetPercent { get; private set; }
+    public int LastRefreshRateHz { get; private set; } = 144;
     public bool IsThermalOverrideActive { get; private set; }
     public PowerSourceInfo LastPowerSource { get; private set; } = new(true, -1, false);
     public EcTelemetry? LastTelemetry { get; private set; }
@@ -284,6 +285,7 @@ public partial class App : System.Windows.Application
             }
 
             UpdatePollingTimerState();
+            RefreshTrayState();
             _popup?.RefreshView($"Fan mode set to {mode}.");
         }
         catch (Exception ex)
@@ -318,6 +320,7 @@ public partial class App : System.Windows.Application
                 Config.FanOffsetPercent = clamped;
                 TrySaveConfig();
             }
+            RefreshTrayState();
             _popup?.RefreshView(clamped > 0 ? $"Fan increment set to +{clamped}%." : "Fan increment reset to 0%.");
         }
         catch (Exception ex)
@@ -373,6 +376,22 @@ public partial class App : System.Windows.Application
             var (_, enabled) = PreferenceManager.ReadTouchpadState();
             _popup?.RefreshView(enabled ? "Touchpad enabled." : "Touchpad disabled.");
         });
+    }
+
+    public void ToggleCamera()
+    {
+        var (changed, state) = PreferenceManager.ToggleCameraPrivacy();
+        if (!state.HardwarePresent)
+        {
+            _popup?.RefreshView("Hardware camera off — press Fn+F10.");
+            ShowStatusOsd("Camera Off (HW)", "Press Fn+F10 to power on", Color.FromRgb(138, 148, 166));
+            return;
+        }
+
+        string msg = changed
+            ? (state.PrivacyAllowed ? "Camera access allowed." : "Camera access blocked (privacy).")
+            : "Failed to toggle camera privacy.";
+        _popup?.RefreshView(msg);
     }
 
     public void ToggleKeyboardLock(string lockName)
@@ -489,6 +508,7 @@ public partial class App : System.Windows.Application
                         ActiveFanMode = isMax ? FanMode.Max : FanMode.Auto;
                         IsThermalOverrideActive = false;
                         UpdatePollingTimerState();
+                        RefreshTrayState();
                         _popup?.RefreshView(isMax ? "Fan mode: Max (Fn+1)." : "Fan mode: Auto (Fn+1).");
                         ShowStatusOsd(
                             isMax ? "Fan Max" : "Fan Auto",
@@ -517,7 +537,20 @@ public partial class App : System.Windows.Application
                 return;
 
             case EcHotkeyEvent.CameraToggled:
-                ShowStatusOsd("Camera Toggled", "Hardware Fn+F10", Color.FromRgb(76, 154, 255));
+                // Hardware Fn+F10 disconnects/reconnects USB webcam; wait briefly for PnP re-enumeration.
+                _ = Dispatcher.InvokeAsync(async () =>
+                {
+                    await Task.Delay(700);
+                    CameraState cam = PreferenceManager.ReadCameraState();
+                    _popup?.RefreshTelemetryOnly();
+                    string title = cam.HardwarePresent
+                        ? (cam.PrivacyAllowed ? "Camera On" : "Camera On (Privacy Off)")
+                        : "Camera Off";
+                    Color dot = cam.IsActive
+                        ? Color.FromRgb(61, 214, 140)
+                        : (cam.HardwarePresent ? Color.FromRgb(245, 166, 35) : Color.FromRgb(138, 148, 166));
+                    ShowStatusOsd(title, "Hardware Fn+F10", dot);
+                });
                 return;
         }
     }
@@ -607,9 +640,19 @@ public partial class App : System.Windows.Application
             parts.Add($"Display err: {ex.Message}");
         }
 
-        _tray?.UpdateState(ActiveProfile, LastPowerSource.IsOnAc, appliedHz);
+        LastRefreshRateHz = appliedHz;
+        RefreshTrayState();
         return $"{AppConfig.GetDisplayName(ActiveProfile)} ({string.Join(" • ", parts)})";
     }
+
+    private void RefreshTrayState() =>
+        _tray?.UpdateState(
+            ActiveProfile,
+            LastPowerSource.IsOnAc,
+            LastRefreshRateHz,
+            ActiveFanMode,
+            ActiveFanOffsetPercent,
+            LastTelemetry?.CpuTempC);
 
     private void UpdatePollingTimerState()
     {
@@ -670,6 +713,7 @@ public partial class App : System.Windows.Application
             if (refreshUi && _popup?.IsVisible == true)
             {
                 LastPowerSource = SafeGetPowerSource();
+                RefreshTrayState();
                 _popup.RefreshTelemetryOnly();
             }
         }
@@ -687,6 +731,7 @@ public partial class App : System.Windows.Application
             ActiveFanMode = FanMode.Auto;
             ActiveFanOffsetPercent = 0;
             IsThermalOverrideActive = false;
+            RefreshTrayState();
             return;
         }
 

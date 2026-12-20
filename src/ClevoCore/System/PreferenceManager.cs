@@ -3,10 +3,18 @@ using Microsoft.Win32;
 
 namespace ClevoCore.Windows;
 
+public readonly record struct CameraState(
+    bool HardwarePresent,
+    bool PrivacyAllowed)
+{
+    public bool IsActive => HardwarePresent && PrivacyAllowed;
+}
+
 public readonly record struct KeyboardLockStates(
     bool WinKeyLocked,
     bool TouchpadEnabled,
     bool TouchpadSupported,
+    CameraState Camera,
     bool CapsLockOn,
     bool NumLockOn,
     bool ScrollLockOn,
@@ -34,6 +42,13 @@ public sealed class PreferenceManager : IDisposable
     private const uint TouchpadFlagPresent = 0x01;
     private const uint TouchpadFlagEnabled = 0x08;
     private const string PrecisionTouchPadStatusKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\PrecisionTouchPad\Status";
+    private const string WebcamConsentKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam";
+    private const string CameraSetupClassGuid = "{ca3e7ab9-b4c3-4ae6-8251-579ef933890f}";
+    private const uint CrSuccess = 0;
+    private const uint CmGetIdListFilterClass = 0x00000200;
+    private const uint CmGetIdListFilterPresent = 0x00000100;
+    private const uint CmLocateDevNodeNormal = 0x00000000;
+    private const uint DnStarted = 0x00000008;
 
     // PS/2 extended make codes for Left Win (0xE05B) and Right Win (0xE05C).
     private const ushort ScanCodeLeftWin = 0xE05B;
@@ -123,6 +138,7 @@ public sealed class PreferenceManager : IDisposable
             WinKeyLocked: _winKeyLocked,
             TouchpadEnabled: tpEnabled,
             TouchpadSupported: tpSupported,
+            Camera: ReadCameraState(),
             CapsLockOn: IsVirtualKeyToggled(VkCapital),
             NumLockOn: IsVirtualKeyToggled(VkNumLock),
             ScrollLockOn: IsVirtualKeyToggled(VkScroll),
@@ -214,6 +230,78 @@ public sealed class PreferenceManager : IDisposable
 
     public static (bool Present, bool Enabled) DecodeTouchpadFlags(uint flags1) =>
         ((flags1 & TouchpadFlagPresent) != 0, (flags1 & TouchpadFlagEnabled) != 0);
+
+    public static CameraState ReadCameraState()
+    {
+        bool hwPresent = IsAnyCameraHardwarePresent();
+        string? consent = null;
+        try
+        {
+            using RegistryKey? key = Registry.CurrentUser.OpenSubKey(WebcamConsentKey);
+            consent = key?.GetValue("Value") as string;
+        }
+        catch
+        {
+            // Default to allowed if registry key cannot be read.
+        }
+        return EvaluateCameraState(hwPresent, consent);
+    }
+
+    public static CameraState EvaluateCameraState(bool hardwarePresent, string? consentValue) =>
+        new(hardwarePresent, !string.Equals(consentValue, "Deny", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Toggles Windows Camera Privacy (Allow/Deny) when hardware USB camera is powered on.
+    /// Does not guess EC power writes when hardware camera is disconnected via Fn+F10.
+    /// </summary>
+    public static (bool Changed, CameraState State) ToggleCameraPrivacy()
+    {
+        CameraState current = ReadCameraState();
+        if (!current.HardwarePresent)
+        {
+            return (false, current);
+        }
+
+        bool nextAllowed = !current.PrivacyAllowed;
+        try
+        {
+            using RegistryKey key = Registry.CurrentUser.CreateSubKey(WebcamConsentKey, writable: true);
+            key.SetValue("Value", nextAllowed ? "Allow" : "Deny", RegistryValueKind.String);
+            return (true, new CameraState(true, nextAllowed));
+        }
+        catch
+        {
+            return (false, current);
+        }
+    }
+
+    private static bool IsAnyCameraHardwarePresent()
+    {
+        uint flags = CmGetIdListFilterClass | CmGetIdListFilterPresent;
+        if (CM_Get_Device_ID_List_SizeW(out uint charLen, CameraSetupClassGuid, flags) != CrSuccess || charLen <= 1)
+        {
+            return false;
+        }
+
+        char[] buf = new char[charLen];
+        if (CM_Get_Device_ID_ListW(CameraSetupClassGuid, buf, charLen, flags) != CrSuccess)
+        {
+            return false;
+        }
+
+        foreach (string id in new string(buf).Split('\0', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (CM_Locate_DevNodeW(out uint devInst, id, CmLocateDevNodeNormal) == CrSuccess
+                && CM_Get_DevNode_Status(out uint status, out uint problem, devInst, 0) == CrSuccess
+                && (status & DnStarted) != 0
+                && problem == 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     public static bool IsVirtualKeyToggled(int vk) => (GetKeyState(vk) & 0x0001) != 0;
 
@@ -350,4 +438,16 @@ public sealed class PreferenceManager : IDisposable
         uint uiParam,
         ref TouchpadParametersV1 pvParam,
         uint fWinIni);
+
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint CM_Get_Device_ID_List_SizeW(out uint pulLen, string pszFilter, uint ulFlags);
+
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint CM_Get_Device_ID_ListW(string pszFilter, [Out] char[] buffer, uint bufferLen, uint ulFlags);
+
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint CM_Locate_DevNodeW(out uint pdnDevInst, string pDeviceID, uint ulFlags);
+
+    [DllImport("cfgmgr32.dll")]
+    private static extern uint CM_Get_DevNode_Status(out uint pulStatus, out uint pulProblemNumber, uint dnDevInst, uint ulFlags);
 }

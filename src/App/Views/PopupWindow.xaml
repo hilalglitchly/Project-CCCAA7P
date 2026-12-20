@@ -456,6 +456,20 @@
                     </StackPanel>
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border x:Name="FanStatusBadge"
+                                Visibility="Collapsed"
+                                Background="{StaticResource BgSurface}"
+                                BorderBrush="{StaticResource BorderSubtle}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="6,3.5"
+                                Margin="0,0,5,0">
+                            <TextBlock x:Name="FanStatusBadgeText"
+                                       Text="Fan Max"
+                                       Foreground="#FF5C5C"
+                                       FontSize="10.5"
+                                       FontWeight="SemiBold" />
+                        </Border>
                         <Border Background="{StaticResource BgSurface}"
                                 BorderBrush="{StaticResource BorderSubtle}"
                                 BorderThickness="1"
@@ -663,64 +677,76 @@
                                    FontSize="9.5"
                                    FontWeight="SemiBold"
                                    Margin="2,0,0,6" />
-                        <UniformGrid Columns="5">
+                        <UniformGrid Columns="3">
                             <Button x:Name="BtnPrefWinLock"
                                     Style="{StaticResource PillButtonStyle}"
-                                    Padding="2,6"
-                                    Margin="0,0,3,0"
+                                    Padding="4,6"
+                                    Margin="2"
                                     ToolTip="Lock/unlock Windows key (via signed HKKbdFltr)"
                                     Click="PrefWinLock_Click">
                                 <StackPanel HorizontalAlignment="Center">
                                     <TextBlock Text="⊞" FontSize="12.5" HorizontalAlignment="Center" />
-                                    <TextBlock Text="Win Lock" FontSize="9" FontWeight="SemiBold" Margin="0,1,0,0" HorizontalAlignment="Center" />
+                                    <TextBlock Text="Win Lock" FontSize="9.5" FontWeight="SemiBold" Margin="0,1,0,0" HorizontalAlignment="Center" />
                                 </StackPanel>
                             </Button>
 
                             <Button x:Name="BtnPrefTouchpad"
                                     Style="{StaticResource PillButtonStyle}"
-                                    Padding="2,6"
-                                    Margin="1.5,0,1.5,0"
+                                    Padding="4,6"
+                                    Margin="2"
                                     ToolTip="Enable/disable Precision Touchpad (Ctrl+Win+F24)"
                                     Click="PrefTouchpad_Click">
                                 <StackPanel HorizontalAlignment="Center">
                                     <TextBlock Text="▭" FontSize="12.5" HorizontalAlignment="Center" />
-                                    <TextBlock Text="Touchpad" FontSize="9" FontWeight="SemiBold" Margin="0,1,0,0" HorizontalAlignment="Center" />
+                                    <TextBlock Text="Touchpad" FontSize="9.5" FontWeight="SemiBold" Margin="0,1,0,0" HorizontalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button x:Name="BtnPrefCamera"
+                                    Style="{StaticResource PillButtonStyle}"
+                                    Padding="4,6"
+                                    Margin="2"
+                                    ToolTip="Toggle Windows Camera privacy (syncs with Fn+F10)"
+                                    Click="PrefCamera_Click">
+                                <StackPanel HorizontalAlignment="Center">
+                                    <TextBlock Text="◉" FontSize="12.5" HorizontalAlignment="Center" />
+                                    <TextBlock Text="Camera" FontSize="9.5" FontWeight="SemiBold" Margin="0,1,0,0" HorizontalAlignment="Center" />
                                 </StackPanel>
                             </Button>
 
                             <Button x:Name="BtnPrefCaps"
                                     Style="{StaticResource PillButtonStyle}"
-                                    Padding="2,6"
-                                    Margin="1.5,0,1.5,0"
+                                    Padding="4,6"
+                                    Margin="2"
                                     ToolTip="Toggle Caps Lock"
                                     Click="PrefKeyLock_Click">
                                 <StackPanel HorizontalAlignment="Center">
                                     <TextBlock Text="A" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center" />
-                                    <TextBlock Text="Caps" FontSize="9" FontWeight="SemiBold" Margin="0,2,0,0" HorizontalAlignment="Center" />
+                                    <TextBlock Text="Caps Lock" FontSize="9.5" FontWeight="SemiBold" Margin="0,1,0,0" HorizontalAlignment="Center" />
                                 </StackPanel>
                             </Button>
 
                             <Button x:Name="BtnPrefNum"
                                     Style="{StaticResource PillButtonStyle}"
-                                    Padding="2,6"
-                                    Margin="1.5,0,1.5,0"
+                                    Padding="4,6"
+                                    Margin="2"
                                     ToolTip="Toggle Num Lock"
                                     Click="PrefKeyLock_Click">
                                 <StackPanel HorizontalAlignment="Center">
                                     <TextBlock Text="1" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center" />
-                                    <TextBlock Text="Num" FontSize="9" FontWeight="SemiBold" Margin="0,2,0,0" HorizontalAlignment="Center" />
+                                    <TextBlock Text="Num Lock" FontSize="9.5" FontWeight="SemiBold" Margin="0,1,0,0" HorizontalAlignment="Center" />
                                 </StackPanel>
                             </Button>
 
                             <Button x:Name="BtnPrefScr"
                                     Style="{StaticResource PillButtonStyle}"
-                                    Padding="2,6"
-                                    Margin="3,0,0,0"
+                                    Padding="4,6"
+                                    Margin="2"
                                     ToolTip="Toggle Scroll Lock"
                                     Click="PrefKeyLock_Click">
                                 <StackPanel HorizontalAlignment="Center">
                                     <TextBlock Text="Scr" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" />
-                                    <TextBlock Text="Scr Lock" FontSize="9" FontWeight="SemiBold" Margin="0,2,0,0" HorizontalAlignment="Center" />
+                                    <TextBlock Text="Scr Lock" FontSize="9.5" FontWeight="SemiBold" Margin="0,2,0,0" HorizontalAlignment="Center" />
                                 </StackPanel>
                             </Button>
                         </UniformGrid>

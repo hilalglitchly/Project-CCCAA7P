@@ -108,5 +108,32 @@ public sealed class DisplayAndPowerTests
         Assert.Equal((true, false), PreferenceManager.DecodeTouchpadFlags(0x00000015u));
         Assert.Equal((true, true), PreferenceManager.DecodeTouchpadFlags(0x0000001Du));
         Assert.Equal((false, false), PreferenceManager.DecodeTouchpadFlags(0x00000000u));
+
+        // Hardware-aware Camera state evaluation (Fn+F10 USB power + Windows ConsentStore privacy).
+        Assert.True(PreferenceManager.EvaluateCameraState(hardwarePresent: true, consentValue: "Allow").IsActive);
+        Assert.True(PreferenceManager.EvaluateCameraState(hardwarePresent: true, consentValue: null).IsActive);
+        Assert.False(PreferenceManager.EvaluateCameraState(hardwarePresent: true, consentValue: "Deny").IsActive);
+        Assert.False(PreferenceManager.EvaluateCameraState(hardwarePresent: false, consentValue: "Allow").IsActive);
+    }
+
+    [Fact]
+    public void AppConfig_FormatsFanStatusBadgeAndTrayTooltipWithinWindowsLimit()
+    {
+        Assert.Equal(string.Empty, ClevoCore.Models.AppConfig.FormatFanStatusBadge(ClevoCore.Dchu.FanMode.Auto, 0));
+        Assert.Equal("Fan +25%", ClevoCore.Models.AppConfig.FormatFanStatusBadge(ClevoCore.Dchu.FanMode.Auto, 25));
+        Assert.Equal("Fan Max", ClevoCore.Models.AppConfig.FormatFanStatusBadge(ClevoCore.Dchu.FanMode.Max, 0));
+        Assert.Equal("Custom +15%", ClevoCore.Models.AppConfig.FormatFanStatusBadge(ClevoCore.Dchu.FanMode.Custom, 15));
+
+        string basic = ClevoCore.Models.AppConfig.FormatTrayTooltip(
+            ClevoCore.Models.PowerProfileId.Quiet, isOnAc: true, currentHz: 144,
+            ClevoCore.Dchu.FanMode.Auto, fanOffsetPercent: 0, cpuTempC: null);
+        Assert.Equal("CCCAA7P • Quiet (AC, 144Hz)", basic);
+
+        string longest = ClevoCore.Models.AppConfig.FormatTrayTooltip(
+            ClevoCore.Models.PowerProfileId.Entertainment, isOnAc: false, currentHz: 144,
+            ClevoCore.Dchu.FanMode.Custom, fanOffsetPercent: 100, cpuTempC: 99);
+        Assert.InRange(longest.Length, 1, 63);
+        Assert.Contains("99°C", longest);
+        Assert.Contains("Custom +100%", longest);
     }
 }

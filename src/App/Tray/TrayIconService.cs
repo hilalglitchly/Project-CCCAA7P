@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
+using ClevoCore.Dchu;
 using ClevoCore.Models;
 using Forms = System.Windows.Forms;
 
@@ -12,6 +13,7 @@ internal sealed class TrayIconService : IDisposable
     private readonly Forms.ContextMenuStrip _menu;
     private readonly Dictionary<PowerProfileId, Forms.ToolStripMenuItem> _profileItems = new();
     private Icon? _currentIcon;
+    private PowerProfileId? _lastIconProfile;
     private bool _disposed;
 
     public event Action? TogglePopupRequested;
@@ -50,10 +52,16 @@ internal sealed class TrayIconService : IDisposable
             }
         };
 
-        UpdateState(PowerProfileId.Quiet, isOnAc: true, currentHz: 144);
+        UpdateState(PowerProfileId.Quiet, isOnAc: true, currentHz: 144, FanMode.Auto, fanOffsetPercent: 0, cpuTempC: null);
     }
 
-    public void UpdateState(PowerProfileId activeProfile, bool isOnAc, int currentHz)
+    public void UpdateState(
+        PowerProfileId activeProfile,
+        bool isOnAc,
+        int currentHz,
+        FanMode fanMode,
+        int fanOffsetPercent,
+        int? cpuTempC = null)
     {
         if (_disposed) return;
 
@@ -62,16 +70,17 @@ internal sealed class TrayIconService : IDisposable
             item.Checked = id == activeProfile;
         }
 
-        string modeName = AppConfig.GetDisplayName(activeProfile);
-        string src = isOnAc ? "AC" : "Battery";
-        string tooltip = $"CCCAA7P — {modeName} ({src}, {currentHz}Hz)";
-        // NotifyIcon.Text limit on Windows is 63 chars.
-        _notifyIcon.Text = tooltip.Length <= 63 ? tooltip : tooltip[..63];
+        _notifyIcon.Text = AppConfig.FormatTrayTooltip(activeProfile, isOnAc, currentHz, fanMode, fanOffsetPercent, cpuTempC);
 
-        var nextIcon = CreateProfileIcon(activeProfile);
-        _notifyIcon.Icon = nextIcon;
-        _currentIcon?.Dispose();
-        _currentIcon = nextIcon;
+        // Only redraw the HICON when profile color actually changes to avoid GDI churn on telemetry ticks.
+        if (_lastIconProfile != activeProfile)
+        {
+            var nextIcon = CreateProfileIcon(activeProfile);
+            _notifyIcon.Icon = nextIcon;
+            _currentIcon?.Dispose();
+            _currentIcon = nextIcon;
+            _lastIconProfile = activeProfile;
+        }
     }
 
     private static Icon CreateProfileIcon(PowerProfileId profile)

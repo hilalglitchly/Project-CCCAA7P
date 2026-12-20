@@ -277,4 +277,44 @@ public sealed class AppConfig
         CpuBoostMode.EfficientAggressive => "Efficient Aggressive (4)",
         _ => ((int)mode).ToString(),
     };
+
+    /// <summary>
+    /// Formats compact non-Auto fan status badge text for popup header & tray tooltip; returns empty when Auto + 0%.
+    /// </summary>
+    public static string FormatFanStatusBadge(FanMode mode, int offsetPercent)
+    {
+        int offset = Math.Clamp(offsetPercent, 0, 100);
+        if (mode == FanMode.Max)
+        {
+            return offset > 0 ? $"Max +{offset}%" : "Fan Max";
+        }
+        if (mode == FanMode.Custom)
+        {
+            return offset > 0 ? $"Custom +{offset}%" : "Custom";
+        }
+        return offset > 0 ? $"Fan +{offset}%" : string.Empty;
+    }
+
+    /// <summary>
+    /// Formats a tray tooltip string guaranteed to stay within Windows NotifyIcon.Text's 63-character limit.
+    /// </summary>
+    public static string FormatTrayTooltip(
+        PowerProfileId activeProfile,
+        bool isOnAc,
+        int currentHz,
+        FanMode fanMode,
+        int fanOffsetPercent,
+        int? cpuTempC = null)
+    {
+        string modeName = GetDisplayName(activeProfile);
+        string tempPart = cpuTempC is int c and > 0 ? $" {c}°C" : string.Empty;
+        string src = isOnAc ? "AC" : "Bat";
+        string fanPart = FormatFanStatusBadge(fanMode, fanOffsetPercent);
+        string details = string.IsNullOrEmpty(fanPart)
+            ? $"{src}, {currentHz}Hz"
+            : $"{src}, {currentHz}Hz, {fanPart}";
+
+        string full = $"CCCAA7P • {modeName}{tempPart} ({details})";
+        return full.Length <= 63 ? full : full[..63];
+    }
 }

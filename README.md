@@ -1,10 +1,10 @@
 # Project CCCAA7P
 
-Lightweight, open-source, **G-Helper-inspired** Windows system-tray control center for **Clevo DCHU** laptops (built and verified on **Acer Aspire A715-59G**).
+Lightweight, open-source, **G-Helper-inspired** Windows system-tray control center for **Clevo DCHU** laptops (built and live-verified on **Acer Aspire A715-59G**).
 
-Replaces the bloated Clevo Control Center 3.0 (`CLEVOCO.FnhotkeysandOSD`) UI with a compact native WPF (.NET 8, `x64`) popup that unifies **EC power modes**, **Windows CPU boost & throttling**, **display refresh-rate switching**, **fan control with thermal fail-safes**, **keyboard backlight**, and **FlexiCharger battery charge limiting**.
+Replaces Clevo Control Center 3.0 (`CLEVOCO.FnhotkeysandOSD`) and its background hotkey daemon (`FnKey.exe`) with a single **~334 KB** native WPF (.NET 8, `x64`) executable (~15 MB idle RAM, ~0% idle CPU) that unifies **EC power modes**, **Windows CPU boost & throttling**, **display refresh-rate switching**, **interactive fan curves & fan increment**, **keyboard RGB/sleep/boot backlight**, **FlexiCharger battery limits**, **Preference quick toggles**, and **native `ACPI\CLV0001` `Fn` hotkeys**.
 
-> **Disclaimer:** This is an independent open-source project, not affiliated with Acer, Clevo, or Insyde. EC hardware control is verified on the Acer Aspire A715-59G (see [`docs/dchu-commands.md`](docs/dchu-commands.md)). Use on other Clevo models only after verifying read-only responses with `DchuProbe`.
+> **Disclaimer:** This is an independent open-source project, not affiliated with Acer, Clevo, or Insyde. EC hardware commands and ACPI events are verified on the Acer Aspire A715-59G (see [`docs/dchu-commands.md`](docs/dchu-commands.md)). Use on other Clevo models only after verifying read-only responses with `DchuProbe`.
 
 ---
 
@@ -15,75 +15,84 @@ Replaces the bloated Clevo Control Center 3.0 (`CLEVOCO.FnhotkeysandOSD`) UI wit
 | **Laptop** | Acer Aspire A715-59G (Clevo DCHU ODM chassis) |
 | **CPU / GPU** | Intel Core i5-13420H • Intel UHD + NVIDIA RTX 3050 6GB (Optimus) |
 | **Display** | 1920×1080 (`60 Hz` / `144 Hz`) |
-| **OS** | Windows 11 24H2 (x64) |
-| **Bridge Driver** | Existing signed `acpibridge1` (`CCDCHUService`) + `InsydeDCHU.dll` (x64) |
-| **Anti-Cheat** | **100% compatible with Riot Vanguard (Valorant) & Windows Defender** — **ZERO custom/unsigned kernel drivers**, zero `WinRing0`, zero MSR/port I/O |
+| **OS** | Windows 11 24H2 (x64) — all controls work **non-elevated** |
+| **Signed Bridge Drivers** | Existing WHQL-signed `acpibridge1` (`CCDCHUService`, `ACPI\CLV0001`, `InsydeDCHU.dll`) + `HKKbdFltr.sys` (`HKFltrLib.dll`) |
+| **Anti-Cheat** | **Live-tested with Riot Vanguard (Valorant) & Windows Defender** — **ZERO custom/unsigned kernel drivers**, zero `WinRing0`, zero MSR/port I/O, zero ThrottleStop hooks |
 
 ---
 
 ## Features
 
-- **1-Click Unified Profiles (EC + Windows):**
+- **Compact G-Helper Popup + Collapsible Left Side Drawer (`Fans`, `Power`, `Keyboard`, `Settings`):**
+  - Anchored near the bottom-right taskbar, hides on focus loss, displays dynamic Header Fan Pill (`Fan Max` / `Custom` / `Fan +XX%`) only when non-Auto, and updates a zero-polling rich tray tooltip (`<= 63` chars).
+- **1-Click Unified Profiles (EC + Windows) & AC/DC Auto-Switching:**
   | Profile | EC Mode | Default CPU Boost (`PERFBOOSTMODE`) | CPU Min / Max | Refresh Rate |
   | :--- | :--- | :--- | :---: | :---: |
   | **Power Saving** *(DC default)* | Power Saving (`0x01`) | `0` (Disabled) | `5%` / `75%` | `60 Hz` |
   | **Quiet** *(AC default)* | Quiet (`0x00`) | `0` (Disabled) | `5%` / `100%` | `144 Hz` |
   | **Entertainment** | Entertainment (`0x03`) | `3` (Efficient Enabled) | `5%` / `100%` | `144 Hz` |
   | **Performance** | Performance (`0x02`) | `1` (Enabled) | `5%` / `100%` | `144 Hz` |
-- **AC / Battery Auto-Switching:** Listens to `SystemEvents.PowerModeChanged` (`WM_POWERBROADCAST`) and automatically restores your last-used profile for AC vs. Battery (and syncs on wake from sleep).
-- **Live EC Telemetry & Anti-Wake dGPU:**
-  - Reads CPU/GPU temperature, fan RPM, and fan duty directly from EC buffer `0x0C` only while the popup is open (or while Custom fan watchdog is active).
-  - Detects RTX 3050 `D0`/`D3` power state via Windows PnP `cfgmgr32.dll` (`DEVPKEY_Device_PowerData`) — **never calls NVAPI** and never wakes the discrete GPU on battery.
-- **Fan Control & Hardcoded Thermal Fail-Safes (`FanSafetyGuard`):**
-  - Modes: **Auto**, **Max**, and **Custom** (EC-native 4-point CPU & GPU curve via `0x0E`).
-  - **≥ 88°C Override:** Forces 100% fan duty immediately (3°C hysteresis down to `< 85°C`).
+  - Automatically restores your last-used AC vs. Battery profile on plug/unplug and wake from sleep (`WM_POWERBROADCAST`).
+- **Fan Control, Interactive Curve Editor & Hardcoded Safety Guardrails (`FanSafetyGuard`):**
+  - Modes: EC-native **Auto**, **Max**, and **Custom** (4-point independent CPU & GPU curve via `0x0E` edited on a native WPF `FanCurveCanvas`) + **Fan Increment / Offset `%`** (`0x79/0x0E`).
+  - **≥ 88°C Override:** Forces `FanMode.Max` immediately (3°C hysteresis down to `< 85°C`).
   - **≥ 60°C Floor:** Disallows `0%` fan duty (enforces ≥ 30%).
-  - **Guaranteed Auto Revert:** App exit, crash (`UnhandledException`), sleep/suspend, and Windows shutdown always revert EC fan control to **Auto**.
-- **FlexiCharger Battery Limit:** Toggle between **Recommended (70–80% cap)** and **Maximum (100%)**.
-- **Keyboard Backlight:** Brightness levels (`Off`, `1–4`) + quick RGB color presets (single-zone RGB `Kb_Type = 0x06`).
-- **Global Profile Hotkey + Game-Safe OSD:** `Ctrl+Alt+P` cycles profiles with a minimal, click-through, non-activating (`WS_EX_NOACTIVATE`) OSD pill that never steals focus from games.
-- **Optional Auto-Start:** Task Scheduler logon toggle (`--minimized`, defaults **OFF**).
-- **Human-Readable Config:** Stored at `%APPDATA%\ProjectCCCAA7P\config.json`.
+  - **Guaranteed Auto Revert:** App exit, crash (`UnhandledException` / `DispatcherUnhandledException`), sleep/suspend, and Windows shutdown always reset Fan Offset to **`0%`** and revert EC fan control to **`Auto`**.
+- **Anti-Wake Telemetry (Lazy Polling):**
+  - CPU/GPU temperature, fan RPM & duty % (`buf:0x0C`), CPU usage % (`GetSystemTimes`), battery charge/discharge wattage & ETA (`CallNtPowerInformation`), and battery health % (`SetupAPI` battery IOCTL).
+  - Reads RTX 3050 `D0`/`D3` power state via `cfgmgr32.dll` (`DEVPKEY_Device_PowerData`) — **never calls NVAPI** and never wakes the discrete GPU on battery.
+- **FlexiCharger Battery Limit (`0x04/0x1F`):**
+  - **Recommended (70–80%)**, **Maximum (100%)**, and **Custom `%`** with enforced ≥ 5% start/stop hysteresis gap.
+- **Full Keyboard Backlight (`Kb_Type = 0x06`, Single-Zone RGB):**
+  - Brightness levels (`Off`, `1–4`), preset swatches + custom RGB sliders, idle sleep timer (`Never`, `15s`, `30s`, `1m`, `5m` via `0x79/0x18`), and **enable/disable backlight on laptop boot** (`0x79/0x1E`).
+- **Preference Bar (`3 × 2` Quick Toggles):**
+  - **Win Lock** (signed `HKFltrLib.dll` / `HKKbdFltr.sys`; guaranteed auto-unlock on exit/crash/shutdown), **Touchpad** (`SPI_GETTOUCHPADPARAMETERS` + OS-native `Ctrl+Win+F24`), **Camera** (`cfgmgr32.dll` hardware status + Windows Camera Privacy toggle), **Caps Lock**, **Num Lock**, and **Scr Lock**.
+- **Native Zero-Polling Hardware `Fn` Hotkeys (`ACPI\CLV0001`):**
+  - `Fn + Esc` (`0x95`) toggles popup; `Fn + *` (`0x9F`), `Fn + -` (`0x81`), `Fn + +` (`0x82`), `Fn + /` (`0x83`) control KB backlight on/off, brightness, and RGB color cycle.
+  - Syncs UI & shows click-through OSD without double-toggling hardware-handled `Fn + 1` (Fan Max), `Fn + F1` (Touchpad), and `Fn + F10` (Camera).
+- **Custom Profile Hotkey, Game-Safe OSD & Optional Auto-Start:**
+  - Configurable global profile cycle shortcut (default `Ctrl+Alt+P`), click-through non-activating (`WS_EX_NOACTIVATE`) OSD pill, optional Task Scheduler logon auto-start (`--minimized`), and human-readable config at `%APPDATA%\ProjectCCCAA7P\config.json`.
 
 ---
 
-## Requirements & Build
+## Requirements, Install & Build
 
 - Windows 10/11 **x64**
-- **.NET 8 Desktop Runtime (x64)** (to run) / **.NET 8 SDK** (to build)
-- Signed Clevo/Acer **`acpibridge1` (`CCDCHUService`)** driver installed
+- **[.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/en-us/download/dotnet/8.0)** (to run) / **.NET 8 SDK** (to build from source)
+- Existing signed Clevo/Acer **`acpibridge1` (`CCDCHUService`)** driver installed *(plus `HKKbdFltr` for Win Key Lock)*
 
+### Option A: Download Release Binary
+Download `ProjectCCCAA7P-v1.2.0-win-x64.exe` from [GitHub Releases](https://github.com/hilalglitchly/Project-CCCAA7P/releases), place it in a permanent folder (e.g., `%LOCALAPPDATA%\ProjectCCCAA7P\ProjectCCCAA7P.exe`), and run it.
+
+### Option B: Build & Install from Source
 ```powershell
-# Build entire solution (ClevoCore, DchuProbe, App, ClevoCore.Tests)
-dotnet build ProjectCCCAA7P.sln -c Release
+# Build & install permanently to %LOCALAPPDATA%\ProjectCCCAA7P\ (and launch)
+powershell -ExecutionPolicy Bypass -File .\install.ps1
 
-# Run unit tests
-dotnet test tests/ClevoCore.Tests/ClevoCore.Tests.csproj -c Release
+# Or pass -EnableAutoStart in an Administrator PowerShell to register logon auto-start too
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -EnableAutoStart
 
-# Run the tray app
-dotnet run --project src/App -c Release
-
-# Publish lightweight framework-dependent single-file .exe (~1-2 MB)
-dotnet publish src/App/App.csproj -c Release -r win-x64 --no-self-contained -p:PublishSingleFile=true -o publish
+# Run unit tests (41 xUnit tests)
+dotnet test tests/ClevoCore.Tests/ClevoCore.Tests.csproj -c Debug
 ```
 
 ---
 
 ## Safe Control Center 3.0 Cutover Guide
 
-Only remove the Control Center 3.0 UWP app **after** testing all profiles, fan modes, sleep/resume, and thermals on your laptop:
+Only remove the Control Center 3.0 UWP app **after** testing profiles, fan modes, sleep/resume, and thermals on your laptop:
 
-1. **Verify `CCDCHUService` and DriverStore `InsydeDCHU.dll` survival** (our app automatically falls back to `DriverStore\FileRepository\acpibridge1.inf_*\InsydeDCHU.dll` if `C:\Program Files (x86)\ControlCenter\DCHU\InsydeDCHU.dll` is removed):
+1. **Verify `CCDCHUService` and DriverStore `InsydeDCHU.dll` survival** (the app automatically falls back to `DriverStore\FileRepository\acpibridge1.inf_*\InsydeDCHU.dll` if `C:\Program Files (x86)\ControlCenter\DCHU\InsydeDCHU.dll` is removed):
    ```powershell
    Get-Service CCDCHUService
    Get-ChildItem "C:\Windows\System32\DriverStore\FileRepository\acpibridge1.inf_*\InsydeDCHU.dll"
    ```
-2. **Do NOT uninstall `acpibridge1` / `CCDCHUService` in Device Manager.**
+2. **Do NOT uninstall `acpibridge1` / `CCDCHUService` or `HKKbdFltr` in Device Manager.**
 3. **Remove only the Control Center 3.0 UWP package** (reversible via Microsoft Store / Acer Drivers):
    ```powershell
    Get-AppxPackage *CLEVOCO.FnhotkeysandOSD* | Remove-AppxPackage
    ```
-4. Test `ProjectCCCAA7P.exe` profiles, fan Auto/Max/Custom, hardware `Fn` keys (volume, brightness), and sleep/resume.
+4. Launch `ProjectCCCAA7P.exe` and verify profiles, fan modes, `Fn + Esc`, `Fn + /, *, -, +`, `Fn + F1`, `Fn + F10`, `Fn + 1`, and sleep/resume.
 
 ---
 
@@ -100,11 +109,20 @@ dotnet run --project src/DchuProbe -- status
 
 # 3. Log live byte diffs while toggling modes in your OEM Control Center
 dotnet run --project src/DchuProbe -- watch
+
+# 4. Capture ACPI\CLV0001 hardware Fn notify codes (stop ProjectCCCAA7P first)
+dotnet run --project src/DchuProbe -- events
 ```
 
 Open a PR or issue with:
 1. Your exact laptop model & BIOS/EC version,
 2. Output of `DchuProbe test` and `DchuProbe status`,
-3. Annotated `DchuProbe watch` diffs for Power Mode, Fan Mode, Keyboard Backlight, and FlexiCharger.
+3. Annotated `DchuProbe watch` diffs and `DchuProbe events` logs.
 
-Model-specific IDs and offsets live in [`src/ClevoCore/Dchu/DeviceCommandMap.cs`](src/ClevoCore/Dchu/DeviceCommandMap.cs).
+Model-specific command IDs, offsets, and ACPI notify codes live in [`src/ClevoCore/Dchu/DeviceCommandMap.cs`](src/ClevoCore/Dchu/DeviceCommandMap.cs).
+
+---
+
+## License
+
+Licensed under the [MIT License](LICENSE).

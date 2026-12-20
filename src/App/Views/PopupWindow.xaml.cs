@@ -214,17 +214,42 @@ public partial class PopupWindow : Window
 
     public void RefreshTelemetryOnly()
     {
+        // Header Fan Status Pill: shown only when Fan Mode is non-Auto or Fan Offset > 0%.
+        string fanBadge = AppConfig.FormatFanStatusBadge(_app.ActiveFanMode, _app.ActiveFanOffsetPercent);
         PowerSourceInfo power = _app.LastPowerSource;
         string pct = power.BatteryPercent >= 0 ? $" {power.BatteryPercent}%" : "";
-        PowerSourceBadge.Text = power.IsOnAc ? $"AC{pct}" : $"Battery{pct}";
+        string batLabel = string.IsNullOrEmpty(fanBadge) ? "Battery" : "Bat";
+        PowerSourceBadge.Text = power.IsOnAc ? $"AC{pct}" : $"{batLabel}{pct}";
         ThermalOverrideBadge.Visibility = _app.IsThermalOverrideActive ? Visibility.Visible : Visibility.Collapsed;
 
-        // Live Preference lock state badges (updates immediately even if toggled from physical keyboard)
+        if (string.IsNullOrEmpty(fanBadge))
+        {
+            FanStatusBadge.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            FanStatusBadge.Visibility = Visibility.Visible;
+            FanStatusBadgeText.Text = fanBadge;
+            FanStatusBadgeText.Foreground = _app.ActiveFanMode switch
+            {
+                FanMode.Max => TempHotBrush,
+                FanMode.Custom => SleepBrush,
+                _ => TempWarmBrush,
+            };
+        }
+
+        // Live Preference lock & hardware states (updates immediately even if toggled via physical Fn/keys)
         KeyboardLockStates locks = _app.PreferenceManager.ReadStates();
         BtnPrefWinLock.IsEnabled = locks.WinKeyLockSupported;
         BtnPrefWinLock.Tag = locks.WinKeyLocked ? "Active" : null;
         BtnPrefTouchpad.IsEnabled = locks.TouchpadSupported;
         BtnPrefTouchpad.Tag = locks.TouchpadEnabled ? "Active" : null;
+        BtnPrefCamera.Tag = locks.Camera.IsActive ? "Active" : null;
+        BtnPrefCamera.ToolTip = locks.Camera.HardwarePresent
+            ? (locks.Camera.PrivacyAllowed
+                ? "Camera active (click to block Windows app access)"
+                : "Camera blocked by Windows privacy (click to allow)")
+            : "Hardware camera powered off (press Fn+F10 to power on)";
         BtnPrefCaps.Tag = locks.CapsLockOn ? "Active" : null;
         BtnPrefNum.Tag = locks.NumLockOn ? "Active" : null;
         BtnPrefScr.Tag = locks.ScrollLockOn ? "Active" : null;
@@ -537,6 +562,8 @@ public partial class PopupWindow : Window
     private void PrefWinLock_Click(object sender, RoutedEventArgs e) => _app.ToggleWinKeyLock();
 
     private void PrefTouchpad_Click(object sender, RoutedEventArgs e) => _app.ToggleTouchpad();
+
+    private void PrefCamera_Click(object sender, RoutedEventArgs e) => _app.ToggleCamera();
 
     private void PrefKeyLock_Click(object sender, RoutedEventArgs e)
     {
