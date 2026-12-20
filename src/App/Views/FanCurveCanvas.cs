@@ -1,0 +1,295 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+using ClevoCore.Dchu;
+using ClevoCore.Safety;
+using Brush = System.Windows.Media.Brush;
+using Brushes = System.Windows.Media.Brushes;
+using Color = System.Windows.Media.Color;
+using Cursors = System.Windows.Input.Cursors;
+using FlowDirection = System.Windows.FlowDirection;
+using MouseEventArgs = System.Windows.Input.MouseEventArgs;
+using Pen = System.Windows.Media.Pen;
+using Point = System.Windows.Point;
+
+namespace ProjectCCCAA7P.Views;
+
+/// <summary>
+/// Interactive native WPF 4-point fan curve editor.
+/// P0 (45°C anchor) and P3 (95°C/100% safety anchor) stay locked; P1 and P2 are draggable in both temp and duty
+/// while FanSafetyGuard constraints (>=60°C floor 30%, >=88°C override zone) are visualized and enforced live.
+/// </summary>
+public sealed class FanCurveCanvas : FrameworkElement
+{
+    private const double MinTemp = 40.0;
+    private const double MaxTemp = 100.0;
+    private const double PadLeft = 32.0;
+    private const double PadRight = 12.0;
+    private const double PadTop = 14.0;
+    private const double PadBottom = 22.0;
+
+    private static readonly Brush PlotBgBrush = Freeze(new SolidColorBrush(Color.FromRgb(18, 21, 28)));
+    private static readonly Pen PlotBorderPen = Freeze(new Pen(Freeze(new SolidColorBrush(Color.FromRgb(42, 49, 62))), 1));
+    private static readonly Pen GridPen = Freeze(new Pen(Freeze(new SolidColorBrush(Color.FromArgb(80, 74, 86, 108))), 1));
+    private static readonly Brush AxisTextBrush = Freeze(new SolidColorBrush(Color.FromRgb(138, 148, 166)));
+    private static readonly Brush FloorZoneBrush = Freeze(new SolidColorBrush(Color.FromArgb(30, 245, 166, 35)));
+    private static readonly Pen FloorLinePen = Freeze(CreateDashedPen(Color.FromArgb(140, 245, 166, 35), 1));
+    private static readonly Brush HotZoneBrush = Freeze(new SolidColorBrush(Color.FromArgb(36, 255, 92, 92)));
+    private static readonly Pen HotLinePen = Freeze(CreateDashedPen(Color.FromArgb(160, 255, 92, 92), 1));
+    private static readonly Pen LiveTempPen = Freeze(CreateDashedPen(Color.FromArgb(180, 242, 245, 250), 1.2));
+    private static readonly Brush NodeHaloBrush = Freeze(new SolidColorBrush(Color.FromRgb(20, 23, 28)));
+    private static readonly Brush LabelBgBrush = Freeze(new SolidColorBrush(Color.FromArgb(225, 22, 26, 34)));
+    private static readonly Brush LabelTextBrush = Freeze(new SolidColorBrush(Color.FromRgb(242, 245, 250)));
+    private static readonly Typeface AxisTypeface = new("Segoe UI");
+
+    private FanCurvePoint[] _points = FanSafetyGuard.DefaultCpuCurve;
+    private Color _accentColor = Color.FromRgb(76, 154, 255);
+    private int _liveTempC;
+    private int _dragIndex = -1;
+    private int _hoverIndex = -1;
+
+    public event Action<FanCurvePoint[]>? CurveChanged;
+
+    public FanCurveCanvas()
+    {
+        ClipToBounds = true;
+        SnapsToDevicePixels = true;
+    }
+
+    public FanCurvePoint[] Points => (FanCurvePoint[])_points.Clone();
+
+    public void SetCurve(FanCurvePoint[] points, Color accentColor)
+    {
+        _points = FanSafetyGuard.SanitizeCurve(points);
+        _accentColor = accentColor;
+        _dragIndex = -1;
+        InvalidateVisual();
+    }
+
+    public void SetLiveTemp(int tempC)
+    {
+        if (_liveTempC == tempC) return;
+        _liveTempC = tempC;
+        InvalidateVisual();
+    }
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        base.OnRender(dc);
+        Rect plot = GetPlotRect();
+        if (plot.Width <= 20 || plot.Height <= 20) return;
+
+        // Background
+        dc.DrawRoundedRectangle(PlotBgBrush, PlotBorderPen, plot, 6, 6);
+
+        // Safety Zones: >=60°C <30% floor band & >=88°C override band
+        double x60 = TempToX(FanSafetyGuard.MinimumFloorTempC, plot);
+        double y30 = DutyToY(FanSafetyGuard.MinimumFloorDutyPercent, plot);
+        dc.DrawRectangle(FloorZoneBrush, null, new Rect(x60, y30, plot.Right - x60, plot.Bottom - y30));
+        dc.DrawLine(FloorLinePen, new Point(x60, y30), new Point(plot.Right, y30));
+
+        double x88 = TempToX(FanSafetyGuard.ThermalOverrideTempC, plot);
+        dc.DrawRectangle(HotZoneBrush, null, new Rect(x88, plot.Top, plot.Right - x88, plot.Height));
+        dc.DrawLine(HotLinePen, new Point(x88, plot.Top), new Point(x88, plot.Bottom));
+
+        // Grid & axis labels
+        foreach (int duty in new[] { 0, 30, 60, 100 })
+        {
+            double y = DutyToY(duty, plot);
+            if (duty is > 0 and < 100)
+            {
+                dc.DrawLine(GridPen, new Point(plot.Left, y), new Point(plot.Right, y));
+            }
+            DrawLabel(dc, $"{duty}%", new Point(2, y - 6.5), AxisTextBrush, 9.5);
+        }
+
+        foreach (int temp in new[] { 40, 60, 80, 100 })
+        {
+            double x = TempToX(temp, plot);
+            if (temp is > 40 and < 100)
+            {
+                dc.DrawLine(GridPen, new Point(x, plot.Top), new Point(x, plot.Bottom));
+            }
+            DrawLabel(dc, $"{temp}°", new Point(x - 10, plot.Bottom + 4), AxisTextBrush, 9.5);
+        }
+
+        // Live temperature marker
+        if (_liveTempC is >= 30 and <= 110)
+        {
+            double lx = TempToX(Math.Clamp(_liveTempC, MinTemp, MaxTemp), plot);
+            dc.DrawLine(LiveTempPen, new Point(lx, plot.Top), new Point(lx, plot.Bottom));
+        }
+
+        // Compute screen points
+        var screenPts = new Point[_points.Length];
+        for (int i = 0; i < _points.Length; i++)
+        {
+            screenPts[i] = new Point(TempToX(_points[i].TempC, plot), DutyToY(_points[i].DutyPercent, plot));
+        }
+
+        // Filled translucent area under curve
+        var area = new StreamGeometry();
+        using (StreamGeometryContext ctx = area.Open())
+        {
+            ctx.BeginFigure(new Point(screenPts[0].X, plot.Bottom), isFilled: true, isClosed: true);
+            ctx.PolyLineTo(screenPts, isStroked: false, isSmoothJoin: false);
+            ctx.LineTo(new Point(screenPts[^1].X, plot.Bottom), isStroked: false, isSmoothJoin: false);
+        }
+        area.Freeze();
+        dc.DrawGeometry(new SolidColorBrush(Color.FromArgb(48, _accentColor.R, _accentColor.G, _accentColor.B)), null, area);
+
+        // Curve polyline
+        var curvePen = new Pen(new SolidColorBrush(_accentColor), 2.2) { LineJoin = PenLineJoin.Round };
+        for (int i = 0; i < screenPts.Length - 1; i++)
+        {
+            dc.DrawLine(curvePen, screenPts[i], screenPts[i + 1]);
+        }
+
+        // Nodes: P0 & P3 locked anchors; P1 & P2 draggable
+        var accentBrush = new SolidColorBrush(_accentColor);
+        var lockedPen = new Pen(AxisTextBrush, 1.5);
+        for (int i = 0; i < screenPts.Length; i++)
+        {
+            bool editable = i is 1 or 2;
+            if (!editable)
+            {
+                dc.DrawEllipse(NodeHaloBrush, lockedPen, screenPts[i], 4, 4);
+                continue;
+            }
+
+            bool active = i == _dragIndex || i == _hoverIndex;
+            double r = active ? 7.0 : 5.5;
+            dc.DrawEllipse(NodeHaloBrush, null, screenPts[i], r + 2, r + 2);
+            dc.DrawEllipse(accentBrush, new Pen(Brushes.White, active ? 1.8 : 1.0), screenPts[i], r, r);
+
+            // Compact coordinate tag above editable nodes
+            string tag = $"{_points[i].TempC}° / {_points[i].DutyPercent}%";
+            double tx = Math.Clamp(screenPts[i].X - 24, plot.Left + 2, plot.Right - 56);
+            double ty = Math.Max(plot.Top + 2, screenPts[i].Y - 22);
+            dc.DrawRoundedRectangle(LabelBgBrush, null, new Rect(tx - 3, ty - 1, 56, 15), 3, 3);
+            DrawLabel(dc, tag, new Point(tx, ty), LabelTextBrush, 9.5);
+        }
+    }
+
+    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonDown(e);
+        int hit = HitTestEditableNode(e.GetPosition(this));
+        if (hit >= 0)
+        {
+            _dragIndex = hit;
+            CaptureMouse();
+            Cursor = Cursors.Hand;
+            InvalidateVisual();
+            e.Handled = true;
+        }
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        Point pos = e.GetPosition(this);
+
+        if (_dragIndex is 1 or 2 && IsMouseCaptured)
+        {
+            Rect plot = GetPlotRect();
+            int rawTemp = (int)Math.Round(XToTemp(pos.X, plot));
+            int rawDuty = (int)Math.Round(YToDuty(pos.Y, plot));
+
+            var updated = (FanCurvePoint[])_points.Clone();
+            if (_dragIndex == 1)
+            {
+                int t = Math.Clamp(rawTemp, updated[0].TempC + 5, updated[2].TempC - 5);
+                int d = Math.Clamp(rawDuty, updated[0].DutyPercent, updated[2].DutyPercent);
+                updated[1] = new FanCurvePoint(t, d);
+            }
+            else
+            {
+                int t = Math.Clamp(rawTemp, updated[1].TempC + 5, 90);
+                int d = Math.Clamp(rawDuty, updated[1].DutyPercent, 100);
+                updated[2] = new FanCurvePoint(t, d);
+            }
+
+            _points = FanSafetyGuard.SanitizeCurve(updated);
+            InvalidateVisual();
+            CurveChanged?.Invoke(Points);
+            return;
+        }
+
+        int hover = HitTestEditableNode(pos);
+        if (hover != _hoverIndex)
+        {
+            _hoverIndex = hover;
+            Cursor = hover >= 0 ? Cursors.Hand : Cursors.Arrow;
+            InvalidateVisual();
+        }
+    }
+
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonUp(e);
+        if (_dragIndex >= 0)
+        {
+            _dragIndex = -1;
+            ReleaseMouseCapture();
+            Cursor = Cursors.Arrow;
+            InvalidateVisual();
+            e.Handled = true;
+        }
+    }
+
+    private int HitTestEditableNode(Point pos)
+    {
+        Rect plot = GetPlotRect();
+        for (int i = 1; i <= 2; i++)
+        {
+            var node = new Point(TempToX(_points[i].TempC, plot), DutyToY(_points[i].DutyPercent, plot));
+            if ((pos - node).Length <= 14.0)
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private Rect GetPlotRect() => new(
+        PadLeft,
+        PadTop,
+        Math.Max(0, ActualWidth - PadLeft - PadRight),
+        Math.Max(0, ActualHeight - PadTop - PadBottom));
+
+    private static double TempToX(double temp, Rect plot) =>
+        plot.Left + ((temp - MinTemp) / (MaxTemp - MinTemp)) * plot.Width;
+
+    private static double DutyToY(double duty, Rect plot) =>
+        plot.Bottom - (duty / 100.0) * plot.Height;
+
+    private static double XToTemp(double x, Rect plot) =>
+        MinTemp + Math.Clamp((x - plot.Left) / plot.Width, 0, 1) * (MaxTemp - MinTemp);
+
+    private static double YToDuty(double y, Rect plot) =>
+        Math.Clamp((plot.Bottom - y) / plot.Height, 0, 1) * 100.0;
+
+    private void DrawLabel(DrawingContext dc, string text, Point origin, Brush brush, double fontSize)
+    {
+        double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        var ft = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, AxisTypeface, fontSize, brush, dpi);
+        dc.DrawText(ft, origin);
+    }
+
+    private static Pen CreateDashedPen(Color color, double thickness)
+    {
+        var pen = new Pen(Freeze(new SolidColorBrush(color)), thickness)
+        {
+            DashStyle = new DashStyle([3, 3], 0),
+        };
+        return pen;
+    }
+
+    private static T Freeze<T>(T freezable) where T : Freezable
+    {
+        freezable.Freeze();
+        return freezable;
+    }
+}

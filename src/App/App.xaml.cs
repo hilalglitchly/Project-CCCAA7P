@@ -9,6 +9,7 @@ using ClevoCore.Windows;
 using Microsoft.Win32;
 using ProjectCCCAA7P.Tray;
 using ProjectCCCAA7P.Views;
+using Color = System.Windows.Media.Color;
 
 namespace ProjectCCCAA7P;
 
@@ -19,31 +20,47 @@ public partial class App : System.Windows.Application
     private Mutex? _instanceMutex;
     private TrayIconService? _tray;
     private GlobalHotkeyService? _hotkey;
+    private AcpiEventListener? _acpiEvents;
     private PopupWindow? _popup;
     private OsdWindow? _osd;
     private DispatcherTimer? _telemetryTimer;
+    private int _lastKbNonZeroLevel = 2;
 
     public AppConfig Config { get; private set; } = AppConfig.CreateDefault();
     public PowerManager PowerManager { get; } = new();
     public DisplayManager DisplayManager { get; } = new();
     public GpuTelemetry GpuTelemetry { get; } = new();
+    public SystemTelemetry SystemTelemetry { get; } = new();
+    public PreferenceManager PreferenceManager { get; } = new();
     public IDchuBackend? DchuBackend { get; private set; }
     public string? DchuInitError { get; private set; }
 
     public PowerProfileId ActiveProfile { get; private set; } = PowerProfileId.Quiet;
     public FanMode ActiveFanMode { get; private set; } = FanMode.Auto;
+    public int ActiveFanOffsetPercent { get; private set; }
     public bool IsThermalOverrideActive { get; private set; }
     public PowerSourceInfo LastPowerSource { get; private set; } = new(true, -1, false);
     public EcTelemetry? LastTelemetry { get; private set; }
     public GpuPowerState LastGpuPowerState { get; private set; } = GpuPowerState.Unknown;
+    public int LastCpuUsagePercent { get; private set; } = -1;
+    public BatteryTelemetry? LastBatteryTelemetry { get; private set; }
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
+        bool startMinimized = e.Args.Any(a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase));
         _instanceMutex = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out bool createdNew);
         if (!createdNew)
         {
+            if (!startMinimized)
+            {
+                System.Windows.MessageBox.Show(
+                    "Another instance of Project CCCAA7P is already running in the system tray.\n\nRight-click its tray icon and select Quit before starting a different build.",
+                    "Project CCCAA7P",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
             Shutdown(0);
             return;
         }
@@ -71,16 +88,39 @@ public partial class App : System.Windows.Application
 
         _hotkey = new GlobalHotkeyService();
         _hotkey.HotkeyPressed += OnCycleProfileHotkey;
-        _hotkey.SetEnabled(Config.EnableGlobalHotkey);
+        _hotkey.Configure(Config.EnableGlobalHotkey, Config.HotkeyModifiers, Config.HotkeyVirtualKey);
 
-        // Apply remembered profile for current AC/DC state; keep fan safe in Auto on startup unless user saved Custom/Max.
         SelectProfile(ActiveProfile, rememberForCurrentPowerSource: false);
-        if (DchuBackend is { IsAvailable: true } && Config.FanMode != FanMode.Auto)
+        if (DchuBackend is { IsAvailable: true })
         {
-            SetFanMode(Config.FanMode, saveConfig: false);
+            if (Config.FanMode != FanMode.Auto)
+            {
+                SetFanMode(Config.FanMode, saveConfig: false);
+            }
+            if (Config.FanOffsetPercent > 0)
+            {
+                SetFanOffsetPercent(Config.FanOffsetPercent, saveConfig: false);
+            }
+            try
+            {
+                KeyboardBacklightState kb = DchuBackend.ReadKeyboardBacklight();
+                if (kb.BrightnessLevel > 0)
+                {
+                    _lastKbNonZeroLevel = Math.Clamp(kb.BrightnessLevel, 1, 4);
+                }
+            }
+            catch
+            {
+                // Ignore transient EC readback hiccup at startup.
+            }
         }
 
-        bool startMinimized = e.Args.Any(a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase));
+        _acpiEvents = AcpiEventListener.TryStart();
+        if (_acpiEvents is not null)
+        {
+            _acpiEvents.EventReceived += OnAcpiEventReceived;
+        }
+
         if (!startMinimized)
         {
             ShowPopup();
@@ -97,7 +137,7 @@ public partial class App : System.Windows.Application
         if (_popup is not null && _popup.IsVisible)
         {
             _popup.Hide();
-            UpdatePollingTimerState();
+            OnPopupHidden();
             return;
         }
 
@@ -147,31 +187,6 @@ public partial class App : System.Windows.Application
         }
     }
 
-    public void SetHotkeyAndOsd(bool enabled)
-    {
-        Config.EnableGlobalHotkey = enabled;
-        Config.ShowOsd = enabled;
-        TrySaveConfig();
-
-        bool ok = _hotkey?.SetEnabled(enabled) ?? true;
-        string msg = enabled
-            ? (ok ? "Global hotkey Ctrl+Alt+P & OSD enabled." : "Ctrl+Alt+P is already used by another app.")
-            : "Global hotkey & OSD disabled.";
-        _popup?.RefreshView(msg);
-    }
-
-    public void SetAutoStart(bool enabled)
-    {
-        var (ok, message) = StartupManager.SetAutoStart(enabled, Environment.ProcessPath, highestPrivileges: true);
-        _popup?.RefreshView(ok ? message : $"Auto-start: {message}");
-    }
-
-    private void OnCycleProfileHotkey()
-    {
-        PowerProfileId next = AppConfig.GetNextProfile(ActiveProfile);
-        SelectProfile(next, rememberForCurrentPowerSource: true, showOsd: true);
-    }
-
     public void UpdateActiveProfileOverrides(Action<ProfileSettings> mutate)
     {
         ProfileSettings profile = Config.GetProfile(ActiveProfile);
@@ -188,6 +203,53 @@ public partial class App : System.Windows.Application
         Config.AutoSwitchAcDc = enabled;
         TrySaveConfig();
         _popup?.RefreshView(enabled ? "AC/DC auto-switch enabled." : "AC/DC auto-switch disabled.");
+    }
+
+    public void SetShowOsd(bool enabled)
+    {
+        Config.ShowOsd = enabled;
+        TrySaveConfig();
+        _popup?.RefreshView(enabled ? "Profile OSD enabled." : "Profile OSD disabled.");
+    }
+
+    public void PauseGlobalHotkey(bool paused)
+    {
+        if (paused)
+        {
+            _hotkey?.Configure(false, Config.HotkeyModifiers, Config.HotkeyVirtualKey);
+        }
+        else
+        {
+            _hotkey?.Configure(Config.EnableGlobalHotkey, Config.HotkeyModifiers, Config.HotkeyVirtualKey);
+        }
+    }
+
+    public bool SetHotkeyConfig(bool enabled, uint modifiers, uint virtualKey)
+    {
+        if (enabled && !AppConfig.IsValidHotkey(modifiers, virtualKey))
+        {
+            _popup?.RefreshView("Invalid shortcut: require Ctrl/Alt/Shift + A-Z, 0-9, or F1-F12.");
+            return false;
+        }
+
+        Config.EnableGlobalHotkey = enabled;
+        Config.HotkeyModifiers = modifiers;
+        Config.HotkeyVirtualKey = virtualKey;
+        TrySaveConfig();
+
+        bool ok = _hotkey?.Configure(enabled, modifiers, virtualKey) ?? true;
+        string combo = AppConfig.FormatHotkey(modifiers, virtualKey);
+        string msg = enabled
+            ? (ok ? $"Hotkey active: {combo}" : $"{combo} is already registered by another app.")
+            : "Global hotkey disabled.";
+        _popup?.RefreshView(msg);
+        return ok;
+    }
+
+    public void SetAutoStart(bool enabled)
+    {
+        var (ok, message) = StartupManager.SetAutoStart(enabled, Environment.ProcessPath, highestPrivileges: true);
+        _popup?.RefreshView(ok ? message : $"Auto-start: {message}");
     }
 
     public void SetFanMode(FanMode mode, bool saveConfig = true)
@@ -238,13 +300,112 @@ public partial class App : System.Windows.Application
         SetFanMode(FanMode.Custom, saveConfig: true);
     }
 
-    public void SetFlexiCharger(FlexiChargerMode mode)
+    public void SetFanOffsetPercent(int offsetPercent, bool saveConfig = true)
+    {
+        if (DchuBackend is null || !DchuBackend.IsAvailable)
+        {
+            _popup?.RefreshView("EC unavailable: cannot change fan offset.");
+            return;
+        }
+
+        int clamped = Math.Clamp(offsetPercent, 0, 100);
+        try
+        {
+            DchuBackend.SetFanOffsetPercent(clamped);
+            ActiveFanOffsetPercent = clamped;
+            if (saveConfig)
+            {
+                Config.FanOffsetPercent = clamped;
+                TrySaveConfig();
+            }
+            _popup?.RefreshView(clamped > 0 ? $"Fan increment set to +{clamped}%." : "Fan increment reset to 0%.");
+        }
+        catch (Exception ex)
+        {
+            _popup?.RefreshView($"Fan offset error: {ex.Message}");
+        }
+    }
+
+    public void SetKeyboardBootEnabled(bool enabled)
     {
         if (DchuBackend is null || !DchuBackend.IsAvailable) return;
         try
         {
-            DchuBackend.SetFlexiCharger(mode);
-            string label = mode == FlexiChargerMode.Recommended80 ? "Recommended (70-80%)" : "Maximum (100%)";
+            Config.KeyboardBootEnabled = enabled;
+            TrySaveConfig();
+            DchuBackend.SetKeyboardBootEnabled(enabled);
+            _popup?.RefreshView(enabled ? "KB backlight on boot: Enabled." : "KB backlight on boot: Disabled.");
+        }
+        catch (Exception ex)
+        {
+            _popup?.RefreshView($"KB boot error: {ex.Message}");
+        }
+    }
+
+    public void ToggleWinKeyLock()
+    {
+        if (!PreferenceManager.IsWinKeyLockSupported)
+        {
+            _popup?.RefreshView("Win Key Lock unavailable (HKKbdFltr driver missing).");
+            return;
+        }
+
+        bool ok = PreferenceManager.ToggleWinKeyLock();
+        string msg = ok
+            ? (PreferenceManager.IsWinKeyLocked ? "Win Key locked (HKKbdFltr)." : "Win Key unlocked.")
+            : "Failed to toggle Win Key Lock.";
+        _popup?.RefreshView(msg);
+    }
+
+    public void ToggleTouchpad()
+    {
+        bool sent = PreferenceManager.ToggleTouchpad();
+        if (!sent)
+        {
+            _popup?.RefreshView("Failed to send Touchpad toggle shortcut.");
+            return;
+        }
+
+        // Windows updates Precision Touchpad status asynchronously (~50-150 ms after Ctrl+Win+F24).
+        _ = Dispatcher.InvokeAsync(async () =>
+        {
+            await Task.Delay(180);
+            var (_, enabled) = PreferenceManager.ReadTouchpadState();
+            _popup?.RefreshView(enabled ? "Touchpad enabled." : "Touchpad disabled.");
+        });
+    }
+
+    public void ToggleKeyboardLock(string lockName)
+    {
+        switch (lockName)
+        {
+            case "Caps": PreferenceManager.ToggleCapsLock(); break;
+            case "Num": PreferenceManager.ToggleNumLock(); break;
+            case "Scr": PreferenceManager.ToggleScrollLock(); break;
+        }
+        _popup?.RefreshTelemetryOnly();
+    }
+
+    public void SetFlexiCharger(FlexiChargerMode mode, int? customStart = null, int? customStop = null)
+    {
+        if (DchuBackend is null || !DchuBackend.IsAvailable) return;
+        try
+        {
+            if (customStart.HasValue && customStop.HasValue)
+            {
+                var (start, stop) = DeviceCommandMap.NormalizeFlexiThresholds(customStart.Value, customStop.Value);
+                Config.FlexiCustomStartPercent = start;
+                Config.FlexiCustomStopPercent = stop;
+                TrySaveConfig();
+            }
+
+            DchuBackend.SetFlexiCharger(mode, Config.FlexiCustomStartPercent, Config.FlexiCustomStopPercent);
+            string label = mode switch
+            {
+                FlexiChargerMode.Maximum100 => "Maximum (100%)",
+                FlexiChargerMode.Custom => $"Custom ({Config.FlexiCustomStartPercent}-{Config.FlexiCustomStopPercent}%)",
+                _ => "Recommended (70-80%)",
+            };
             _popup?.RefreshView($"Battery limit: {label}.");
         }
         catch (Exception ex)
@@ -258,8 +419,12 @@ public partial class App : System.Windows.Application
         if (DchuBackend is null || !DchuBackend.IsAvailable) return;
         try
         {
+            if (enabled && level > 0)
+            {
+                _lastKbNonZeroLevel = Math.Clamp(level, 1, 4);
+            }
             DchuBackend.SetKeyboardBacklight(enabled, level, r, g, b);
-            _popup?.RefreshView(enabled ? $"Keyboard backlight: Lv {level}." : "Keyboard backlight: Off.");
+            _popup?.RefreshView(enabled ? $"KB Backlight: Lv {level} (#{r:X2}{g:X2}{b:X2})." : "KB Backlight: Off.");
         }
         catch (Exception ex)
         {
@@ -267,7 +432,126 @@ public partial class App : System.Windows.Application
         }
     }
 
+    public void SetKeyboardSleepTimer(int timeoutSeconds)
+    {
+        if (DchuBackend is null || !DchuBackend.IsAvailable) return;
+        try
+        {
+            Config.KeyboardSleepSeconds = timeoutSeconds <= 0 ? 0 : Math.Clamp(timeoutSeconds, 5, 3600);
+            TrySaveConfig();
+            DchuBackend.SetKeyboardSleepTimer(Config.KeyboardSleepSeconds);
+            string label = Config.KeyboardSleepSeconds <= 0 ? "Never" : $"{Config.KeyboardSleepSeconds}s";
+            _popup?.RefreshView($"KB sleep timer: {label}.");
+        }
+        catch (Exception ex)
+        {
+            _popup?.RefreshView($"KB timer error: {ex.Message}");
+        }
+    }
+
     public void ShutdownApp() => Shutdown(0);
+
+    private void OnCycleProfileHotkey()
+    {
+        PowerProfileId next = AppConfig.GetNextProfile(ActiveProfile);
+        SelectProfile(next, rememberForCurrentPowerSource: true, showOsd: true);
+    }
+
+    private void OnAcpiEventReceived(uint notifyCode)
+    {
+        Dispatcher.BeginInvoke(() => HandleEcHotkey(notifyCode));
+    }
+
+    private void HandleEcHotkey(uint notifyCode)
+    {
+        DeviceCommandMap map = DchuBackend?.CommandMap ?? DeviceCommandMap.AspireA715_59G;
+        EcHotkeyEvent action = map.DecodeHotkeyEvent(notifyCode);
+
+        switch (action)
+        {
+            case EcHotkeyEvent.OpenControlCenter:
+                TogglePopup();
+                return;
+
+            case EcHotkeyEvent.KbBacklightToggle:
+            case EcHotkeyEvent.KbBacklightDim:
+            case EcHotkeyEvent.KbBacklightBrighten:
+            case EcHotkeyEvent.KbBacklightCycleColor:
+                HandleKeyboardBacklightHotkey(action);
+                return;
+
+            case EcHotkeyEvent.FanMaxToggled:
+                if (DchuBackend is { IsAvailable: true })
+                {
+                    try
+                    {
+                        bool isMax = DchuBackend.ReadEcThermalFlag() == map.EcFlagMaxFan;
+                        ActiveFanMode = isMax ? FanMode.Max : FanMode.Auto;
+                        IsThermalOverrideActive = false;
+                        UpdatePollingTimerState();
+                        _popup?.RefreshView(isMax ? "Fan mode: Max (Fn+1)." : "Fan mode: Auto (Fn+1).");
+                        ShowStatusOsd(
+                            isMax ? "Fan Max" : "Fan Auto",
+                            "Hardware Fn+1",
+                            isMax ? Color.FromRgb(255, 92, 92) : Color.FromRgb(76, 154, 255));
+                    }
+                    catch
+                    {
+                        // Ignore transient EC read failure.
+                    }
+                }
+                return;
+
+            case EcHotkeyEvent.TouchpadToggled:
+                // Hardware/OS already toggled Precision Touchpad; only sync UI badge and show OSD.
+                _ = Dispatcher.InvokeAsync(async () =>
+                {
+                    await Task.Delay(180);
+                    var (_, enabled) = PreferenceManager.ReadTouchpadState();
+                    _popup?.RefreshTelemetryOnly();
+                    ShowStatusOsd(
+                        enabled ? "Touchpad On" : "Touchpad Off",
+                        "Hardware Fn+F1",
+                        enabled ? Color.FromRgb(61, 214, 140) : Color.FromRgb(138, 148, 166));
+                });
+                return;
+
+            case EcHotkeyEvent.CameraToggled:
+                ShowStatusOsd("Camera Toggled", "Hardware Fn+F10", Color.FromRgb(76, 154, 255));
+                return;
+        }
+    }
+
+    private void HandleKeyboardBacklightHotkey(EcHotkeyEvent action)
+    {
+        if (DchuBackend is not { IsAvailable: true }) return;
+        try
+        {
+            KeyboardBacklightState cur = DchuBackend.ReadKeyboardBacklight();
+            var (next, colorName) = DeviceCommandMap.StepKeyboardBacklight(cur, action, ref _lastKbNonZeroLevel);
+            DchuBackend.SetKeyboardBacklight(next.Enabled, next.BrightnessLevel, next.R, next.G, next.B);
+
+            string detail = next.Enabled
+                ? (colorName is not null ? $"{colorName} • Level {next.BrightnessLevel}/4" : $"Level {next.BrightnessLevel} / 4")
+                : "Off";
+            _popup?.RefreshView($"KB Backlight: {detail}.");
+
+            Color dot = next.Enabled
+                ? Color.FromRgb(next.R, next.G, next.B)
+                : Color.FromRgb(138, 148, 166);
+            ShowStatusOsd("KB Backlight", detail, dot);
+        }
+        catch
+        {
+            // Keep tray app resilient on transient EC hiccups.
+        }
+    }
+
+    private void ShowStatusOsd(string title, string detail, Color accent)
+    {
+        if (!Config.ShowOsd) return;
+        (_osd ??= new OsdWindow()).ShowMessage(title, detail, accent);
+    }
 
     private string ApplyCurrentProfileSettings()
     {
@@ -279,7 +563,6 @@ public partial class App : System.Windows.Application
             try
             {
                 DchuBackend.SetPowerMode(ActiveProfile);
-                // EC power mode switch resets firmware fan policy to Auto unless we re-apply Max/Custom.
                 if (ActiveFanMode == FanMode.Max)
                 {
                     DchuBackend.SetFanMode(FanMode.Max);
@@ -333,8 +616,8 @@ public partial class App : System.Windows.Application
         if (_telemetryTimer is null) return;
 
         // Lazy polling rule: poll ONLY while popup is visible or Custom fan thermal watchdog is active.
-        bool shouldPoll = DchuBackend is { IsAvailable: true }
-            && (_popup?.IsVisible == true || ActiveFanMode == FanMode.Custom);
+        bool shouldPoll = _popup?.IsVisible == true
+            || (DchuBackend is { IsAvailable: true } && ActiveFanMode == FanMode.Custom);
 
         if (shouldPoll && !_telemetryTimer.IsEnabled)
         {
@@ -348,35 +631,39 @@ public partial class App : System.Windows.Application
 
     private void PollTelemetryAndGuard(bool refreshUi = true)
     {
-        if (DchuBackend is null || !DchuBackend.IsAvailable) return;
-
         try
         {
-            // Check dGPU D-state via cfgmgr32.dll first (never calls NVAPI, never wakes RTX 3050).
-            LastGpuPowerState = GpuTelemetry.GetDiscreteGpuPowerState();
-            EcTelemetry ec = DchuBackend.ReadTelemetry();
-            LastTelemetry = ec;
+            LastCpuUsagePercent = SystemTelemetry.ReadCpuUsagePercent();
+            LastBatteryTelemetry = SystemTelemetry.ReadBatteryTelemetry();
 
-            int effectiveGpuTemp = GpuTelemetry.GetSafeGpuTempC(ec, LastGpuPowerState) ?? 0;
-
-            if (ActiveFanMode == FanMode.Custom)
+            if (DchuBackend is { IsAvailable: true })
             {
-                bool shouldOverride = FanSafetyGuard.ShouldForceThermalOverride(
-                    ec.CpuTempC,
-                    effectiveGpuTemp,
-                    IsThermalOverrideActive);
+                // Anti-wake: check dGPU D-state via cfgmgr32.dll without calling NVAPI.
+                LastGpuPowerState = GpuTelemetry.GetDiscreteGpuPowerState();
+                EcTelemetry ec = DchuBackend.ReadTelemetry();
+                LastTelemetry = ec;
 
-                if (shouldOverride && !IsThermalOverrideActive)
+                int effectiveGpuTemp = GpuTelemetry.GetSafeGpuTempC(ec, LastGpuPowerState) ?? 0;
+
+                if (ActiveFanMode == FanMode.Custom)
                 {
-                    IsThermalOverrideActive = true;
-                    DchuBackend.SetFanMode(FanMode.Max);
-                }
-                else if (!shouldOverride && IsThermalOverrideActive)
-                {
-                    IsThermalOverrideActive = false;
-                    DchuBackend.SetCustomFanCurves(
-                        FanSafetyGuard.SanitizeCurve(Config.CustomCpuCurve),
-                        FanSafetyGuard.SanitizeCurve(Config.CustomGpuCurve));
+                    bool shouldOverride = FanSafetyGuard.ShouldForceThermalOverride(
+                        ec.CpuTempC,
+                        effectiveGpuTemp,
+                        IsThermalOverrideActive);
+
+                    if (shouldOverride && !IsThermalOverrideActive)
+                    {
+                        IsThermalOverrideActive = true;
+                        DchuBackend.SetFanMode(FanMode.Max);
+                    }
+                    else if (!shouldOverride && IsThermalOverrideActive)
+                    {
+                        IsThermalOverrideActive = false;
+                        DchuBackend.SetCustomFanCurves(
+                            FanSafetyGuard.SanitizeCurve(Config.CustomCpuCurve),
+                            FanSafetyGuard.SanitizeCurve(Config.CustomGpuCurve));
+                    }
                 }
             }
 
@@ -388,7 +675,7 @@ public partial class App : System.Windows.Application
         }
         catch
         {
-            // Avoid crashing the UI loop on transient EC read hiccups.
+            // Keep UI loop resilient on transient EC/OS telemetry hiccups.
         }
     }
 
@@ -396,15 +683,16 @@ public partial class App : System.Windows.Application
     {
         if (e.Mode == PowerModes.Suspend)
         {
-            // Non-negotiable fail-safe: always revert EC fan control to Auto before suspend.
             FanSafetyGuard.TryRevertToAuto(DchuBackend);
             ActiveFanMode = FanMode.Auto;
+            ActiveFanOffsetPercent = 0;
             IsThermalOverrideActive = false;
             return;
         }
 
         if (e.Mode == PowerModes.Resume)
         {
+            _acpiEvents?.Rearm();
             Dispatcher.BeginInvoke(() =>
             {
                 LastPowerSource = SafeGetPowerSource();
@@ -435,14 +723,23 @@ public partial class App : System.Windows.Application
         });
     }
 
-    private void OnSessionEnding(object? sender, SessionEndingEventArgs e) =>
+    private void OnSessionEnding(object? sender, SessionEndingEventArgs e)
+    {
         FanSafetyGuard.TryRevertToAuto(DchuBackend);
+        PreferenceManager.SetWinKeyLock(false);
+    }
 
-    private void OnUnhandledException(object sender, UnhandledExceptionEventArgs e) =>
+    private void OnUnhandledException(object sender, UnhandledExceptionEventArgs e)
+    {
         FanSafetyGuard.TryRevertToAuto(DchuBackend);
+        PreferenceManager.SetWinKeyLock(false);
+    }
 
-    private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e) =>
+    private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
         FanSafetyGuard.TryRevertToAuto(DchuBackend);
+        PreferenceManager.SetWinKeyLock(false);
+    }
 
     private PowerSourceInfo SafeGetPowerSource()
     {
@@ -476,10 +773,11 @@ public partial class App : System.Windows.Application
         AppDomain.CurrentDomain.UnhandledException -= OnUnhandledException;
         DispatcherUnhandledException -= OnDispatcherUnhandledException;
 
-        // Non-negotiable fail-safe: always restore EC fan mode to Auto before releasing DCHU backend.
         FanSafetyGuard.TryRevertToAuto(DchuBackend);
         DchuBackend?.Dispose();
+        PreferenceManager.Dispose();
 
+        _acpiEvents?.Dispose();
         _hotkey?.Dispose();
         _tray?.Dispose();
         _osd?.Close();

@@ -134,6 +134,7 @@ public static class FanSafetyGuard
 
         try
         {
+            backend.SetFanOffsetPercent(0);
             backend.SetFanMode(FanMode.Auto);
             return true;
         }

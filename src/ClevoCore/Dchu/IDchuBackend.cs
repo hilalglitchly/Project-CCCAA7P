@@ -13,6 +13,7 @@ public enum FlexiChargerMode
 {
     Maximum100 = 0,
     Recommended80 = 1,
+    Custom = 2,
 }
 
 public readonly record struct FanCurvePoint(int TempC, int DutyPercent);
@@ -32,7 +33,9 @@ public readonly record struct KeyboardBacklightState(
     int BrightnessLevel,
     byte R,
     byte G,
-    byte B);
+    byte B,
+    int SleepTimerSeconds = 0,
+    bool BootEnabled = true);
 
 /// <summary>
 /// Hardware abstraction over Clevo EC communication (InsydeDCHU.dll in v1, swappable for IOCTL in v2).
@@ -50,10 +53,14 @@ public interface IDchuBackend : IDisposable
     byte ReadEcThermalFlag();
     void SetFanMode(FanMode mode);
     void SetCustomFanCurves(FanCurvePoint[] cpuCurve, FanCurvePoint[] gpuCurve);
+    int ReadFanOffsetPercent();
+    void SetFanOffsetPercent(int offsetPercent);
 
     FlexiChargerMode? ReadFlexiCharger();
-    void SetFlexiCharger(FlexiChargerMode mode);
+    void SetFlexiCharger(FlexiChargerMode mode, int customStartPercent = 70, int customStopPercent = 80);
 
     KeyboardBacklightState ReadKeyboardBacklight();
     void SetKeyboardBacklight(bool enabled, int brightnessLevel, byte r, byte g, byte b);
+    void SetKeyboardSleepTimer(int timeoutSeconds);
+    void SetKeyboardBootEnabled(bool enabled);
 }

@@ -76,6 +76,7 @@ public sealed class FanSafetyGuardTests
         var fake = new FakeBackend { IsAvailable = true };
         Assert.True(FanSafetyGuard.TryRevertToAuto(fake));
         Assert.Equal(FanMode.Auto, fake.LastFanMode);
+        Assert.Equal(0, fake.LastFanOffset);
 
         // Unavailable or throwing backend must never throw during shutdown/crash hooks.
         Assert.False(FanSafetyGuard.TryRevertToAuto(null));
@@ -88,6 +89,7 @@ public sealed class FanSafetyGuardTests
         public bool IsAvailable { get; init; }
         public bool ThrowOnSetFan { get; init; }
         public FanMode? LastFanMode { get; private set; }
+        public int? LastFanOffset { get; private set; }
         public DeviceCommandMap CommandMap => DeviceCommandMap.AspireA715_59G;
 
         public void SetFanMode(FanMode mode)
@@ -96,6 +98,9 @@ public sealed class FanSafetyGuardTests
             LastFanMode = mode;
         }
 
+        public int ReadFanOffsetPercent() => LastFanOffset ?? 0;
+        public void SetFanOffsetPercent(int offsetPercent) => LastFanOffset = offsetPercent;
+
         public EcTelemetry ReadTelemetry() => default;
         public PowerProfileId? ReadPowerMode() => null;
         public void SetPowerMode(PowerProfileId profile) { }
@@ -103,9 +108,11 @@ public sealed class FanSafetyGuardTests
         public byte ReadEcThermalFlag() => 0;
         public void SetCustomFanCurves(FanCurvePoint[] cpuCurve, FanCurvePoint[] gpuCurve) { }
         public FlexiChargerMode? ReadFlexiCharger() => null;
-        public void SetFlexiCharger(FlexiChargerMode mode) { }
+        public void SetFlexiCharger(FlexiChargerMode mode, int customStartPercent = 70, int customStopPercent = 80) { }
         public KeyboardBacklightState ReadKeyboardBacklight() => default;
         public void SetKeyboardBacklight(bool enabled, int brightnessLevel, byte r, byte g, byte b) { }
+        public void SetKeyboardSleepTimer(int timeoutSeconds) { }
+        public void SetKeyboardBootEnabled(bool enabled) { }
         public void Dispose() { }
     }
 }

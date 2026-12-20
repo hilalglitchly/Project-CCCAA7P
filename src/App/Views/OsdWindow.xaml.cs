@@ -41,16 +41,22 @@ public partial class OsdWindow : Window
 
     public void ShowProfile(PowerProfileId profile, string detail)
     {
-        TitleText.Text = AppConfig.GetDisplayName(profile);
-        DetailText.Text = detail;
-        AccentDot.Fill = new SolidColorBrush(profile switch
+        Color accent = profile switch
         {
             PowerProfileId.PowerSaving => Color.FromRgb(61, 214, 140),
             PowerProfileId.Quiet => Color.FromRgb(76, 154, 255),
             PowerProfileId.Entertainment => Color.FromRgb(245, 166, 35),
             PowerProfileId.Performance => Color.FromRgb(255, 92, 92),
             _ => Color.FromRgb(76, 154, 255),
-        });
+        };
+        ShowMessage(AppConfig.GetDisplayName(profile), detail, accent);
+    }
+
+    public void ShowMessage(string title, string detail, Color accent)
+    {
+        TitleText.Text = title;
+        DetailText.Text = detail;
+        AccentDot.Fill = new SolidColorBrush(accent);
 
         if (!IsVisible)
         {

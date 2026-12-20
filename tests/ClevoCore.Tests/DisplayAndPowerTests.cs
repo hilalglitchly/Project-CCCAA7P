@@ -56,4 +56,57 @@ public sealed class DisplayAndPowerTests
         Assert.Equal(ClevoCore.Models.PowerProfileId.Performance, ClevoCore.Models.AppConfig.GetNextProfile(ClevoCore.Models.PowerProfileId.Entertainment));
         Assert.Equal(ClevoCore.Models.PowerProfileId.PowerSaving, ClevoCore.Models.AppConfig.GetNextProfile(ClevoCore.Models.PowerProfileId.Performance));
     }
+
+    [Fact]
+    public void SystemTelemetry_ComputesCpuBatteryHealthAndEtaCleanly()
+    {
+        // Kernel=100, Idle=75, User=0 => 25% busy
+        Assert.Equal(25, SystemTelemetry.ComputeCpuUsagePercent(deltaIdle: 75, deltaKernel: 100, deltaUser: 0));
+        Assert.Equal(50, SystemTelemetry.ComputeCpuUsagePercent(deltaIdle: 100, deltaKernel: 150, deltaUser: 50));
+        Assert.Equal(-1, SystemTelemetry.ComputeCpuUsagePercent(0, 0, 0));
+
+        Assert.Equal(68.2, SystemTelemetry.ComputeBatteryHealthPercent(35790, 52514));
+        Assert.Null(SystemTelemetry.ComputeBatteryHealthPercent(35790, 0));
+
+        Assert.Equal("2h 25m", SystemTelemetry.FormatRemainingTime(145));
+        Assert.Equal("45m", SystemTelemetry.FormatRemainingTime(45));
+        Assert.Equal(string.Empty, SystemTelemetry.FormatRemainingTime(-1));
+
+        // Live non-elevated read check on Windows host
+        var sys = new SystemTelemetry();
+        BatteryTelemetry bat = sys.ReadBatteryTelemetry();
+        Assert.True(!bat.Present || bat.Percent is >= -1 and <= 100);
+    }
+
+    [Fact]
+    public void AppConfig_ValidatesAndFormatsCustomHotkeys()
+    {
+        uint ctrlAlt = ClevoCore.Models.AppConfig.HotkeyModCtrl | ClevoCore.Models.AppConfig.HotkeyModAlt;
+        uint ctrlShift = ClevoCore.Models.AppConfig.HotkeyModCtrl | ClevoCore.Models.AppConfig.HotkeyModShift;
+
+        Assert.True(ClevoCore.Models.AppConfig.IsValidHotkey(ctrlAlt, 0x50));    // Ctrl+Alt+P
+        Assert.True(ClevoCore.Models.AppConfig.IsValidHotkey(ctrlShift, 0x78));  // Ctrl+Shift+F9
+        Assert.False(ClevoCore.Models.AppConfig.IsValidHotkey(0, 0x50));         // Bare 'P' rejected
+        Assert.False(ClevoCore.Models.AppConfig.IsValidHotkey(ctrlAlt, 0x20));   // Space rejected
+
+        Assert.Equal("Ctrl+Alt+P", ClevoCore.Models.AppConfig.FormatHotkey(ctrlAlt, 0x50));
+        Assert.Equal("Ctrl+Shift+F9", ClevoCore.Models.AppConfig.FormatHotkey(ctrlShift, 0x78));
+    }
+
+    [Fact]
+    public void PreferenceManager_ReadsLockStatesAndHandlesMissingDllSafely()
+    {
+        using var missing = new PreferenceManager(@"C:\does-not-exist\HKFltrLib.dll");
+        Assert.False(missing.IsWinKeyLockSupported);
+        Assert.False(missing.SetWinKeyLock(true));
+
+        KeyboardLockStates states = missing.ReadStates();
+        Assert.False(states.WinKeyLocked);
+        Assert.False(states.WinKeyLockSupported);
+
+        // Verified Windows 11 TOUCHPAD_PARAMETERS_V1 flags1 bit positions: bit 0 = present, bit 3 = enabled.
+        Assert.Equal((true, false), PreferenceManager.DecodeTouchpadFlags(0x00000015u));
+        Assert.Equal((true, true), PreferenceManager.DecodeTouchpadFlags(0x0000001Du));
+        Assert.Equal((false, false), PreferenceManager.DecodeTouchpadFlags(0x00000000u));
+    }
 }

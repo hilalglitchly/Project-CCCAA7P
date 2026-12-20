@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Security.Principal;
 
 namespace DchuProbe;
@@ -47,6 +48,7 @@ internal static class Program
                 "buf" => RunGetBuffer(dchu, cmdArgs),
                 "app" => RunReadAppSettings(dchu, cmdArgs),
                 "watch" => RunWatch(dchu, cmdArgs),
+                "events" => RunEvents(dchu),
                 _ => FailUsage($"Unknown command '{command}'."),
             };
         }
@@ -273,6 +275,130 @@ internal static class Program
         return 0;
     }
 
+    private const string DefaultAcpiBridgePath = @"\\?\ACPI#CLV0001#1#{86994c74-ad43-4812-b7e7-0c420b5c5fd7}";
+    private const uint IoctlAcpiBiosWaitEvent = 0x00322404;
+    private const uint IoctlAcpiBiosGetNotifyValue = 0x00322408;
+
+    private static int RunEvents(NativeDchu dchu)
+    {
+        nint hDev = CreateFileW(DefaultAcpiBridgePath, 0xC0000000u, 3u, 0, 3u, 0u, 0);
+        if (hDev == -1)
+        {
+            // Retry read-only share if RW is restricted.
+            hDev = CreateFileW(DefaultAcpiBridgePath, 0x80000000u, 3u, 0, 3u, 0u, 0);
+        }
+        if (hDev == -1)
+        {
+            Console.Error.WriteLine($"Failed to open {DefaultAcpiBridgePath} (Win32 err={Marshal.GetLastWin32Error()}).");
+            return 1;
+        }
+
+        nint hEvent = CreateEventW(0, manualReset: true, initialState: false, null);
+        if (hEvent == 0)
+        {
+            CloseHandle(hDev);
+            Console.Error.WriteLine($"CreateEventW failed (Win32 err={Marshal.GetLastWin32Error()}).");
+            return 1;
+        }
+
+        using var cts = new CancellationTokenSource();
+        Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
+
+        try
+        {
+            byte[] handleBuf = BitConverter.GetBytes(hEvent.ToInt64());
+            if (!DeviceIoControl(hDev, IoctlAcpiBiosWaitEvent, handleBuf, 8, null, 0, out _, 0))
+            {
+                Console.Error.WriteLine($"IOCTL_ACPIBIOS_WAIT_EVENT failed (Win32 err={Marshal.GetLastWin32Error()}).");
+                return 1;
+            }
+
+            uint initNotify = ReadAcpiNotifyValue(hDev, out bool initOk);
+            var initEv01 = dchu.GetInteger(0x01);
+            var prev46 = dchu.GetInteger(0x46).Data;
+            var prev48 = dchu.GetInteger(0x48).Data;
+            var prev54 = dchu.GetInteger(0x54).Data;
+            byte prev0e = dchu.GetBuffer(0x0D).Buffer[0x0E];
+
+            Console.WriteLine($"Listening on ACPI\\CLV0001 (Ctrl+C to stop)...");
+            Console.WriteLine($"INIT notify={(initOk ? $"0x{initNotify:X2}" : "err")}, int:0x01=0x{initEv01.Data:X2}, 0x46=0x{prev46:X8}, 0x48=0x{prev48:X8}, 0x54=0x{prev54:X8}, buf0D[0E]=0x{prev0e:X2}");
+            Console.WriteLine("Press Fn hotkeys one by one (wait ~1s between keys):");
+
+            while (!cts.IsCancellationRequested)
+            {
+                uint wait = WaitForSingleObject(hEvent, 200);
+                if (wait != 0)
+                {
+                    continue;
+                }
+
+                ResetEvent(hEvent);
+                string ts = DateTime.Now.ToString("HH:mm:ss.fff");
+
+                uint notify = ReadAcpiNotifyValue(hDev, out bool ok);
+                var ev01 = dchu.GetInteger(0x01);
+
+                // Re-arm wait event in case the driver clears the handle after signaling.
+                DeviceIoControl(hDev, IoctlAcpiBiosWaitEvent, handleBuf, 8, null, 0, out _, 0);
+
+                var extras = new List<string>();
+                int cur46 = dchu.GetInteger(0x46).Data;
+                if (cur46 != prev46) { extras.Add($"0x46:0x{prev46:X8}->0x{cur46:X8}"); prev46 = cur46; }
+                int cur48 = dchu.GetInteger(0x48).Data;
+                if (cur48 != prev48) { extras.Add($"0x48:0x{prev48:X8}->0x{cur48:X8}"); prev48 = cur48; }
+                int cur54 = dchu.GetInteger(0x54).Data;
+                if (cur54 != prev54) { extras.Add($"0x54:0x{prev54:X8}->0x{cur54:X8}"); prev54 = cur54; }
+                byte cur0e = dchu.GetBuffer(0x0D).Buffer[0x0E];
+                if (cur0e != prev0e) { extras.Add($"buf0D[0E]:0x{prev0e:X2}->0x{cur0e:X2}"); prev0e = cur0e; }
+
+                string extraText = extras.Count > 0 ? $" | {string.Join(", ", extras)}" : "";
+                Console.WriteLine($"[{ts}] EVENT notify={(ok ? $"0x{notify:X2}" : "err")} | int:0x01=0x{ev01.Data:X2} (status={ev01.Status}){extraText}");
+            }
+
+            return 0;
+        }
+        finally
+        {
+            CloseHandle(hEvent);
+            CloseHandle(hDev);
+        }
+    }
+
+    private static uint ReadAcpiNotifyValue(nint hDev, out bool ok)
+    {
+        byte[] inBuf = new byte[4];
+        byte[] outBuf = new byte[8];
+        ok = DeviceIoControl(hDev, IoctlAcpiBiosGetNotifyValue, inBuf, 4, outBuf, 8, out uint ret, 0) && ret >= 4;
+        return ok ? BitConverter.ToUInt32(outBuf, 0) : 0;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern nint CreateFileW(
+        string lpFileName, uint dwDesiredAccess, uint dwShareMode, nint lpSecurityAttributes,
+        uint dwCreationDisposition, uint dwFlagsAndAttributes, nint hTemplateFile);
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern nint CreateEventW(
+        nint lpEventAttributes, [MarshalAs(UnmanagedType.Bool)] bool manualReset,
+        [MarshalAs(UnmanagedType.Bool)] bool initialState, string? lpName);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ResetEvent(nint hEvent);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern uint WaitForSingleObject(nint hHandle, uint dwMilliseconds);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DeviceIoControl(
+        nint hDevice, uint dwIoControlCode, byte[]? lpInBuffer, uint nInBufferSize,
+        byte[]? lpOutBuffer, uint nOutBufferSize, out uint lpBytesReturned, nint lpOverlapped);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CloseHandle(nint hObject);
+
     internal static bool TryParseInt(string text, out int value)
     {
         if (text.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
@@ -410,6 +536,7 @@ internal static class Program
               DchuProbe [--dll <path>] buf <cmdId>
               DchuProbe [--dll <path>] app <page> <offset> <length>
               DchuProbe [--dll <path>] watch [--interval <ms>] [int:<id>|buf:<id>|app:<page> ...]
+              DchuProbe [--dll <path>] events
               DchuProbe self-test
 
             Default watch targets: buf:0x0D app:1 app:2

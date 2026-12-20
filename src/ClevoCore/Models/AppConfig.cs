@@ -60,15 +60,27 @@ public sealed class AppConfig
     public bool AutoSwitchAcDc { get; set; } = true;
 
     public FanMode FanMode { get; set; } = FanMode.Auto;
+    public int FanOffsetPercent { get; set; } = 0;
     public FanCurvePoint[] CustomCpuCurve { get; set; } = FanSafetyGuard.DefaultCpuCurve;
     public FanCurvePoint[] CustomGpuCurve { get; set; } = FanSafetyGuard.DefaultGpuCurve;
 
     // Verified on Aspire A715-59G in Phase 0; toggleable per device capability.
     public bool EnableKeyboardBacklight { get; set; } = true;
     public bool EnableFlexiCharger { get; set; } = true;
+    public int FlexiCustomStartPercent { get; set; } = 60;
+    public int FlexiCustomStopPercent { get; set; } = 80;
+    public int KeyboardSleepSeconds { get; set; } = 0;
+    public bool KeyboardBootEnabled { get; set; } = true;
 
     public bool EnableGlobalHotkey { get; set; } = true;
     public bool ShowOsd { get; set; } = true;
+    // Win32 RegisterHotKey modifiers: Alt=1, Ctrl=2, Shift=4. Default: Ctrl+Alt+P (3, 0x50).
+    public uint HotkeyModifiers { get; set; } = HotkeyModCtrl | HotkeyModAlt;
+    public uint HotkeyVirtualKey { get; set; } = 0x50;
+
+    public const uint HotkeyModAlt = 0x0001;
+    public const uint HotkeyModCtrl = 0x0002;
+    public const uint HotkeyModShift = 0x0004;
 
     public Dictionary<PowerProfileId, ProfileSettings> Profiles { get; set; } = CreateDefaultProfiles();
 
@@ -137,9 +149,21 @@ public sealed class AppConfig
         if (!Enum.IsDefined(LastAcProfile)) LastAcProfile = PowerProfileId.Quiet;
         if (!Enum.IsDefined(LastDcProfile)) LastDcProfile = PowerProfileId.PowerSaving;
         if (!Enum.IsDefined(FanMode)) FanMode = FanMode.Auto;
+        FanOffsetPercent = Math.Clamp(FanOffsetPercent, 0, 100);
 
         CustomCpuCurve = FanSafetyGuard.SanitizeCurve(CustomCpuCurve);
         CustomGpuCurve = FanSafetyGuard.SanitizeCurve(CustomGpuCurve);
+
+        var (flexiStart, flexiStop) = DeviceCommandMap.NormalizeFlexiThresholds(FlexiCustomStartPercent, FlexiCustomStopPercent);
+        FlexiCustomStartPercent = flexiStart;
+        FlexiCustomStopPercent = flexiStop;
+        KeyboardSleepSeconds = KeyboardSleepSeconds <= 0 ? 0 : Math.Clamp(KeyboardSleepSeconds, 5, 3600);
+
+        if (!IsValidHotkey(HotkeyModifiers, HotkeyVirtualKey))
+        {
+            HotkeyModifiers = HotkeyModCtrl | HotkeyModAlt;
+            HotkeyVirtualKey = 0x50;
+        }
 
         Profiles ??= CreateDefaultProfiles();
         var defaults = CreateDefaultProfiles();
@@ -196,6 +220,34 @@ public sealed class AppConfig
         string json = JsonSerializer.Serialize(this, JsonOptions);
         File.WriteAllText(tempPath, json);
         File.Move(tempPath, filePath, overwrite: true);
+    }
+
+    public static bool IsValidHotkey(uint modifiers, uint vk)
+    {
+        uint allowedMods = modifiers & (HotkeyModAlt | HotkeyModCtrl | HotkeyModShift);
+        if (allowedMods == 0) return false; // Always require at least one modifier so normal typing/gaming keys are never hijacked.
+
+        bool isAlphaNum = (vk is >= 0x30 and <= 0x39) || (vk is >= 0x41 and <= 0x5A);
+        bool isFunction = vk is >= 0x70 and <= 0x7B; // F1..F12
+        return isAlphaNum || isFunction;
+    }
+
+    public static string FormatHotkey(uint modifiers, uint vk)
+    {
+        var parts = new List<string>(4);
+        if ((modifiers & HotkeyModCtrl) != 0) parts.Add("Ctrl");
+        if ((modifiers & HotkeyModAlt) != 0) parts.Add("Alt");
+        if ((modifiers & HotkeyModShift) != 0) parts.Add("Shift");
+
+        string keyName = vk switch
+        {
+            >= 0x70 and <= 0x7B => $"F{vk - 0x6F}",
+            >= 0x30 and <= 0x39 => ((char)vk).ToString(),
+            >= 0x41 and <= 0x5A => ((char)vk).ToString(),
+            _ => $"0x{vk:X2}",
+        };
+        parts.Add(keyName);
+        return string.Join("+", parts);
     }
 
     public static PowerProfileId GetNextProfile(PowerProfileId current) => current switch

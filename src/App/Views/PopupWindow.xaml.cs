@@ -8,7 +8,6 @@ using ClevoCore.Models;
 using ClevoCore.Safety;
 using ClevoCore.Windows;
 using Brush = System.Windows.Media.Brush;
-using Brushes = System.Windows.Media.Brushes;
 using Button = System.Windows.Controls.Button;
 using Color = System.Windows.Media.Color;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
@@ -17,6 +16,10 @@ namespace ProjectCCCAA7P.Views;
 
 public partial class PopupWindow : Window
 {
+    private enum DrawerTab { None, Fans, Power, Keyboard, Settings }
+
+    private static readonly Color CpuAccentColor = Color.FromRgb(76, 154, 255);
+    private static readonly Color GpuAccentColor = Color.FromRgb(61, 214, 140);
     private static readonly Brush TempNormalBrush = new SolidColorBrush(Color.FromRgb(242, 245, 250));
     private static readonly Brush TempWarmBrush = new SolidColorBrush(Color.FromRgb(245, 166, 35));
     private static readonly Brush TempHotBrush = new SolidColorBrush(Color.FromRgb(255, 92, 92));
@@ -27,18 +30,30 @@ public partial class PopupWindow : Window
     private readonly App _app;
     private readonly Dictionary<PowerProfileId, (Button Tile, TextBlock Meta)> _tiles;
     private readonly Button[] _kbLevelButtons;
+    private readonly (Button Button, int Seconds)[] _kbSleepButtons;
+
+    private DrawerTab _activeDrawer = DrawerTab.None;
+    private bool _editingGpuCurve;
+    private FanCurvePoint[] _draftCpuCurve;
+    private FanCurvePoint[] _draftGpuCurve;
+
     private bool _isBinding = true;
     private bool _autoStartEnabled;
+    private bool _isRecordingHotkey;
     private long _lastDeactivatedTick;
 
     private int _kbLevel = 1;
     private byte _kbR = 0x7F;
     private byte _kbG = 0x00;
     private byte _kbB = 0xC8;
+    private int _kbSleepSeconds;
 
     public PopupWindow(App app)
     {
         _app = app;
+        _draftCpuCurve = FanSafetyGuard.SanitizeCurve(app.Config.CustomCpuCurve);
+        _draftGpuCurve = FanSafetyGuard.SanitizeCurve(app.Config.CustomGpuCurve);
+
         InitializeComponent();
 
         _tiles = new Dictionary<PowerProfileId, (Button, TextBlock)>
@@ -50,12 +65,21 @@ public partial class PopupWindow : Window
         };
 
         _kbLevelButtons = [BtnKb0, BtnKb1, BtnKb2, BtnKb3, BtnKb4];
+        _kbSleepButtons =
+        [
+            (BtnSleep0, 0),
+            (BtnSleep15, 15),
+            (BtnSleep30, 30),
+            (BtnSleep60, 60),
+            (BtnSleep300, 300),
+        ];
 
         foreach (CpuBoostMode mode in Enum.GetValues<CpuBoostMode>())
         {
             BoostCombo.Items.Add(new BoostChoice(mode, AppConfig.GetBoostDisplayName(mode)));
         }
 
+        FanCurveChart.CurveChanged += OnFanCurveChartChanged;
         _isBinding = false;
     }
 
@@ -64,6 +88,8 @@ public partial class PopupWindow : Window
     public void ShowNearTray()
     {
         _autoStartEnabled = StartupManager.IsAutoStartEnabled();
+        _draftCpuCurve = FanSafetyGuard.SanitizeCurve(_app.Config.CustomCpuCurve);
+        _draftGpuCurve = FanSafetyGuard.SanitizeCurve(_app.Config.CustomGpuCurve);
         RefreshView();
 
         if (!IsVisible)
@@ -82,7 +108,7 @@ public partial class PopupWindow : Window
     {
         UpdateLayout();
         Rect workArea = SystemParameters.WorkArea;
-        Left = workArea.Right - ActualWidth - 8;
+        Left = Math.Max(workArea.Left + 8, workArea.Right - ActualWidth - 8);
         Top = Math.Max(workArea.Top + 8, workArea.Bottom - ActualHeight - 8);
     }
 
@@ -94,20 +120,21 @@ public partial class PopupWindow : Window
             AppConfig config = _app.Config;
             PowerProfileId activeId = _app.ActiveProfile;
             ProfileSettings activeSettings = config.GetProfile(activeId);
-            PowerSourceInfo power = _app.LastPowerSource;
             DisplayInfo display = _app.DisplayManager.GetPrimaryDisplayInfo();
             bool ecAvailable = _app.DchuBackend is { IsAvailable: true };
 
             EcStatusDot.Fill = ecAvailable ? EcOkBrush : EcOfflineBrush;
             EcStatusDot.ToolTip = ecAvailable ? "EC DCHU Connected" : (_app.DchuInitError ?? "EC Unavailable");
             SubtitleText.Text = ecAvailable ? "Aspire A715-59G • EC Connected" : "Windows Mode (EC Unavailable)";
-
-            string pct = power.BatteryPercent >= 0 ? $" {power.BatteryPercent}%" : "";
-            PowerSourceBadge.Text = power.IsOnAc ? $"AC{pct}" : $"Battery{pct}";
             RefreshBadge.Text = display.CurrentHz > 0 ? $"{display.CurrentHz} Hz" : "— Hz";
 
-            TelemetryPanel.Visibility = ecAvailable ? Visibility.Visible : Visibility.Collapsed;
-            FanCard.Visibility = ecAvailable ? Visibility.Visible : Visibility.Collapsed;
+            FanQuickRow.Visibility = ecAvailable ? Visibility.Visible : Visibility.Collapsed;
+            BtnNavFans.Visibility = ecAvailable ? Visibility.Visible : Visibility.Collapsed;
+            BtnNavKeyboard.Visibility = (ecAvailable && config.EnableKeyboardBacklight) ? Visibility.Visible : Visibility.Collapsed;
+
+            bool showFlexi = ecAvailable && config.EnableFlexiCharger;
+            FlexiChargerRow.Visibility = showFlexi ? Visibility.Visible : Visibility.Collapsed;
+            FlexiCustomCard.Visibility = showFlexi ? Visibility.Visible : Visibility.Collapsed;
 
             foreach (var (id, (tile, meta)) in _tiles)
             {
@@ -116,27 +143,19 @@ public partial class PopupWindow : Window
                 meta.Text = $"{ShortBoost(s.BoostMode)} • {s.MaxCpuPercent}% • {s.RefreshRateHz}Hz";
             }
 
-            // Fan mode & custom curve state
+            // Quick Fan mode buttons & Fan Increment offset
             BtnFanAuto.Tag = _app.ActiveFanMode == FanMode.Auto ? "Active" : null;
             BtnFanMax.Tag = _app.ActiveFanMode == FanMode.Max ? "Active" : null;
             BtnFanCustom.Tag = _app.ActiveFanMode == FanMode.Custom ? "Active" : null;
-            CustomCurvePanel.Visibility = _app.ActiveFanMode == FanMode.Custom ? Visibility.Visible : Visibility.Collapsed;
-            ThermalOverrideBadge.Visibility = _app.IsThermalOverrideActive ? Visibility.Visible : Visibility.Collapsed;
 
-            FanCurvePoint[] cpuCurve = FanSafetyGuard.SanitizeCurve(config.CustomCpuCurve);
-            FanCurvePoint[] gpuCurve = FanSafetyGuard.SanitizeCurve(config.CustomGpuCurve);
-            CpuMid1Slider.Value = cpuCurve[1].DutyPercent;
-            CpuMid2Slider.Value = cpuCurve[2].DutyPercent;
-            GpuMid1Slider.Value = gpuCurve[1].DutyPercent;
-            GpuMid2Slider.Value = gpuCurve[2].DutyPercent;
-            CpuMid1Text.Text = $"{cpuCurve[1].DutyPercent}%";
-            CpuMid2Text.Text = $"{cpuCurve[2].DutyPercent}%";
-            GpuMid1Text.Text = $"{gpuCurve[1].DutyPercent}%";
-            GpuMid2Text.Text = $"{gpuCurve[2].DutyPercent}%";
+            FanOffsetSlider.Value = _app.ActiveFanOffsetPercent;
+            FanOffsetValueText.Text = $"+{_app.ActiveFanOffsetPercent}%";
 
-            // Active profile overrides
-            OverridesHeader.Text = $"{AppConfig.GetDisplayName(activeId).ToUpperInvariant()} OVERRIDES";
+            // Quick Refresh Rate pills
+            RebuildRefreshButtons(display.SupportedRates, activeSettings.RefreshRateHz);
 
+            // Drawer: Power overrides & Custom FlexiCharger
+            OverridesHeader.Text = $"{AppConfig.GetDisplayName(activeId).ToUpperInvariant()} CPU OVERRIDES";
             for (int i = 0; i < BoostCombo.Items.Count; i++)
             {
                 if (BoostCombo.Items[i] is BoostChoice c && c.Mode == activeSettings.BoostMode)
@@ -145,31 +164,36 @@ public partial class PopupWindow : Window
                     break;
                 }
             }
-
             MinCpuSlider.Value = activeSettings.MinCpuPercent;
             MaxCpuSlider.Value = activeSettings.MaxCpuPercent;
             MinCpuValueText.Text = $"{activeSettings.MinCpuPercent}%";
             MaxCpuValueText.Text = $"{activeSettings.MaxCpuPercent}%";
 
-            RebuildRefreshButtons(display.SupportedRates, activeSettings.RefreshRateHz);
+            FlexiStartSlider.Value = config.FlexiCustomStartPercent;
+            FlexiStopSlider.Value = config.FlexiCustomStopPercent;
+            FlexiStartText.Text = $"{config.FlexiCustomStartPercent}%";
+            FlexiStopText.Text = $"{config.FlexiCustomStopPercent}%";
+            BtnBatteryCustom.Content = $"{config.FlexiCustomStartPercent}-{config.FlexiCustomStopPercent}%";
 
-            // Feature-flagged hardware controls
-            bool showFlexi = ecAvailable && config.EnableFlexiCharger;
-            bool showKb = ecAvailable && config.EnableKeyboardBacklight;
-            FlexiChargerRow.Visibility = showFlexi ? Visibility.Visible : Visibility.Collapsed;
-            BacklightSection.Visibility = showKb ? Visibility.Visible : Visibility.Collapsed;
-            HardwareExtrasCard.Visibility = (showFlexi || showKb) ? Visibility.Visible : Visibility.Collapsed;
+            // Drawer: Settings & Custom Hotkey
+            AutoSwitchCheckBox.IsChecked = config.AutoSwitchAcDc;
+            AcDcSummaryText.Text = $"AC: {ShortName(config.LastAcProfile)} | DC: {ShortName(config.LastDcProfile)}";
+            ShowOsdCheckBox.IsChecked = config.ShowOsd;
+            AutoStartCheckBox.IsChecked = _autoStartEnabled;
+            HotkeyEnabledCheckBox.IsChecked = config.EnableGlobalHotkey;
+            if (!_isRecordingHotkey)
+            {
+                BtnRecordHotkey.Content = AppConfig.FormatHotkey(config.HotkeyModifiers, config.HotkeyVirtualKey);
+                BtnRecordHotkey.Tag = config.EnableGlobalHotkey ? "Active" : null;
+            }
 
             if (ecAvailable)
             {
-                RefreshEcHardwareControls(showFlexi, showKb);
+                RefreshEcHardwareControls(showFlexi, config.EnableKeyboardBacklight);
             }
 
-            AutoSwitchCheckBox.IsChecked = config.AutoSwitchAcDc;
-            AcDcSummaryText.Text = $"AC: {ShortName(config.LastAcProfile)} | DC: {ShortName(config.LastDcProfile)}";
-            HotkeyOsdCheckBox.IsChecked = config.EnableGlobalHotkey;
-            AutoStartCheckBox.IsChecked = _autoStartEnabled;
-
+            RefreshFanChartView();
+            ApplyDrawerVisibility();
             RefreshTelemetryOnly();
 
             if (!string.IsNullOrEmpty(statusMessage))
@@ -194,6 +218,52 @@ public partial class PopupWindow : Window
         string pct = power.BatteryPercent >= 0 ? $" {power.BatteryPercent}%" : "";
         PowerSourceBadge.Text = power.IsOnAc ? $"AC{pct}" : $"Battery{pct}";
         ThermalOverrideBadge.Visibility = _app.IsThermalOverrideActive ? Visibility.Visible : Visibility.Collapsed;
+
+        // Live Preference lock state badges (updates immediately even if toggled from physical keyboard)
+        KeyboardLockStates locks = _app.PreferenceManager.ReadStates();
+        BtnPrefWinLock.IsEnabled = locks.WinKeyLockSupported;
+        BtnPrefWinLock.Tag = locks.WinKeyLocked ? "Active" : null;
+        BtnPrefTouchpad.IsEnabled = locks.TouchpadSupported;
+        BtnPrefTouchpad.Tag = locks.TouchpadEnabled ? "Active" : null;
+        BtnPrefCaps.Tag = locks.CapsLockOn ? "Active" : null;
+        BtnPrefNum.Tag = locks.NumLockOn ? "Active" : null;
+        BtnPrefScr.Tag = locks.ScrollLockOn ? "Active" : null;
+
+        CpuHeaderText.Text = _app.LastCpuUsagePercent >= 0 ? $"CPU • {_app.LastCpuUsagePercent}%" : "CPU";
+
+        // Battery wattage, ETA, & health bar
+        if (_app.LastBatteryTelemetry is BatteryTelemetry bat && bat.Present)
+        {
+            string rateStr;
+            if (bat.IsDischarging)
+            {
+                string eta = SystemTelemetry.FormatRemainingTime(bat.RemainingMinutes);
+                double draw = Math.Abs(bat.RateWatts);
+                rateStr = string.IsNullOrEmpty(eta)
+                    ? $"Battery • -{draw:0.0} W"
+                    : $"Battery • -{draw:0.0} W • ~{eta} left";
+            }
+            else if (bat.IsCharging && bat.RateWatts > 0.1)
+            {
+                rateStr = $"AC Charging • +{bat.RateWatts:0.0} W";
+            }
+            else if (bat.IsOnAc)
+            {
+                rateStr = $"AC • Holding ({Math.Abs(bat.RateWatts):0.0} W)";
+            }
+            else
+            {
+                rateStr = $"Battery {bat.Percent}%";
+            }
+
+            BatteryPowerText.Text = rateStr;
+            BatteryHealthText.Text = bat.HealthPercent is double h ? $"Health {h:0.0}%" : "";
+        }
+        else
+        {
+            BatteryPowerText.Text = power.IsOnAc ? "AC Power" : "Battery";
+            BatteryHealthText.Text = "";
+        }
 
         if (_app.LastTelemetry is not EcTelemetry ec)
         {
@@ -223,6 +293,13 @@ public partial class PopupWindow : Window
             GpuTempText.Foreground = SleepBrush;
             GpuFanText.Text = $"Fan {ec.GpuFanRpm} RPM ({ec.GpuFanDutyPercent}%)";
         }
+
+        if (_activeDrawer == DrawerTab.Fans)
+        {
+            int liveTemp = _editingGpuCurve ? (safeGpuTemp ?? 0) : ec.CpuTempC;
+            FanCurveChart.SetLiveTemp(liveTemp);
+            CurveLiveTempLabel.Text = liveTemp > 0 ? $"Live: {liveTemp}°C" : "Live: Sleep";
+        }
     }
 
     private void RefreshEcHardwareControls(bool showFlexi, bool showKb)
@@ -237,6 +314,7 @@ public partial class PopupWindow : Window
                 FlexiChargerMode? mode = dchu.ReadFlexiCharger();
                 BtnBattery80.Tag = mode == FlexiChargerMode.Recommended80 ? "Active" : null;
                 BtnBattery100.Tag = mode == FlexiChargerMode.Maximum100 ? "Active" : null;
+                BtnBatteryCustom.Tag = mode == FlexiChargerMode.Custom ? "Active" : null;
             }
             catch { }
         }
@@ -247,20 +325,116 @@ public partial class PopupWindow : Window
             {
                 KeyboardBacklightState kb = dchu.ReadKeyboardBacklight();
                 _kbLevel = kb.BrightnessLevel;
+                _kbSleepSeconds = kb.SleepTimerSeconds;
                 if (kb.R != 0 || kb.G != 0 || kb.B != 0)
                 {
                     _kbR = kb.R;
                     _kbG = kb.G;
                     _kbB = kb.B;
                 }
+
                 for (int i = 0; i < _kbLevelButtons.Length; i++)
                 {
                     _kbLevelButtons[i].Tag = i == _kbLevel ? "Active" : null;
                 }
+
+                UpdateKbRgbUi(_kbR, _kbG, _kbB);
+                UpdateKbSleepButtons(_kbSleepSeconds);
+                KbBootCheckBox.IsChecked = kb.BootEnabled;
             }
             catch { }
         }
     }
+
+    private void UpdateKbRgbUi(byte r, byte g, byte b)
+    {
+        KbRedSlider.Value = r;
+        KbGreenSlider.Value = g;
+        KbBlueSlider.Value = b;
+        KbRedText.Text = r.ToString();
+        KbGreenText.Text = g.ToString();
+        KbBlueText.Text = b.ToString();
+        KbColorPreview.Background = new SolidColorBrush(Color.FromRgb(r, g, b));
+        KbColorHexText.Text = $"#{r:X2}{g:X2}{b:X2}";
+    }
+
+    private void UpdateKbSleepButtons(int activeSeconds)
+    {
+        foreach (var (btn, seconds) in _kbSleepButtons)
+        {
+            btn.Tag = seconds == activeSeconds ? "Active" : null;
+        }
+    }
+
+    private void RefreshFanChartView()
+    {
+        BtnCurveCpu.Tag = !_editingGpuCurve ? "Active" : null;
+        BtnCurveGpu.Tag = _editingGpuCurve ? "Active" : null;
+
+        FanCurvePoint[] activeCurve = _editingGpuCurve ? _draftGpuCurve : _draftCpuCurve;
+        FanCurveChart.SetCurve(activeCurve, _editingGpuCurve ? GpuAccentColor : CpuAccentColor);
+        UpdateCurveSummaryText(activeCurve);
+    }
+
+    private void UpdateCurveSummaryText(FanCurvePoint[] curve)
+    {
+        string target = _editingGpuCurve ? "GPU" : "CPU";
+        CurveSummaryText.Text = $"{target}: P1 {curve[1].TempC}°C→{curve[1].DutyPercent}% • P2 {curve[2].TempC}°C→{curve[2].DutyPercent}%  (Safety ≥60°C: 30% | ≥88°C: 100%)";
+    }
+
+    private void OnFanCurveChartChanged(FanCurvePoint[] updated)
+    {
+        if (_editingGpuCurve) _draftGpuCurve = updated;
+        else _draftCpuCurve = updated;
+        UpdateCurveSummaryText(updated);
+    }
+
+    private void SetDrawerTab(DrawerTab tab)
+    {
+        if (_isRecordingHotkey) CancelHotkeyRecording();
+
+        _activeDrawer = _activeDrawer == tab ? DrawerTab.None : tab;
+        ApplyDrawerVisibility();
+        if (_activeDrawer == DrawerTab.Fans)
+        {
+            RefreshFanChartView();
+            RefreshTelemetryOnly();
+        }
+        PositionNearTray();
+    }
+
+    private void ApplyDrawerVisibility()
+    {
+        DrawerBorder.Visibility = _activeDrawer != DrawerTab.None ? Visibility.Visible : Visibility.Collapsed;
+        DrawerFansPanel.Visibility = _activeDrawer == DrawerTab.Fans ? Visibility.Visible : Visibility.Collapsed;
+        DrawerPowerPanel.Visibility = _activeDrawer == DrawerTab.Power ? Visibility.Visible : Visibility.Collapsed;
+        DrawerKeyboardPanel.Visibility = _activeDrawer == DrawerTab.Keyboard ? Visibility.Visible : Visibility.Collapsed;
+        DrawerSettingsPanel.Visibility = _activeDrawer == DrawerTab.Settings ? Visibility.Visible : Visibility.Collapsed;
+
+        BtnNavFans.Tag = _activeDrawer == DrawerTab.Fans ? "Active" : null;
+        BtnNavPower.Tag = _activeDrawer == DrawerTab.Power ? "Active" : null;
+        BtnNavKeyboard.Tag = _activeDrawer == DrawerTab.Keyboard ? "Active" : null;
+        BtnNavSettings.Tag = _activeDrawer == DrawerTab.Settings ? "Active" : null;
+
+        DrawerTitleText.Text = _activeDrawer switch
+        {
+            DrawerTab.Fans => "FANS + INTERACTIVE CURVE",
+            DrawerTab.Power => "CPU OVERRIDES + BATTERY LIMIT",
+            DrawerTab.Keyboard => "KEYBOARD BACKLIGHT",
+            DrawerTab.Settings => "SETTINGS + HOTKEY",
+            _ => string.Empty,
+        };
+    }
+
+    private void DrawerNav_Click(object sender, RoutedEventArgs e)
+    {
+        if (ReferenceEquals(sender, BtnNavFans)) SetDrawerTab(DrawerTab.Fans);
+        else if (ReferenceEquals(sender, BtnNavPower)) SetDrawerTab(DrawerTab.Power);
+        else if (ReferenceEquals(sender, BtnNavKeyboard)) SetDrawerTab(DrawerTab.Keyboard);
+        else if (ReferenceEquals(sender, BtnNavSettings)) SetDrawerTab(DrawerTab.Settings);
+    }
+
+    private void CloseDrawer_Click(object sender, RoutedEventArgs e) => SetDrawerTab(DrawerTab.None);
 
     private void RebuildRefreshButtons(IReadOnlyList<int> supportedRates, int selectedHz)
     {
@@ -274,7 +448,7 @@ public partial class PopupWindow : Window
                 Style = (Style)FindResource("PillButtonStyle"),
                 Padding = new Thickness(9, 3.5, 9, 3.5),
                 FontSize = 11,
-                Margin = new Thickness(0, 0, 6, 0),
+                Margin = new Thickness(5, 0, 0, 0),
                 Tag = hz == selectedHz ? "Active" : null,
             };
             int capturedHz = hz;
@@ -304,54 +478,116 @@ public partial class PopupWindow : Window
     {
         if (ReferenceEquals(sender, BtnFanAuto)) _app.SetFanMode(FanMode.Auto);
         else if (ReferenceEquals(sender, BtnFanMax)) _app.SetFanMode(FanMode.Max);
-        else if (ReferenceEquals(sender, BtnFanCustom)) _app.SetFanMode(FanMode.Custom);
+        else if (ReferenceEquals(sender, BtnFanCustom))
+        {
+            _app.SetFanMode(FanMode.Custom);
+            if (_activeDrawer != DrawerTab.Fans) SetDrawerTab(DrawerTab.Fans);
+        }
     }
 
-    private void CurveSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    private void CurveTarget_Click(object sender, RoutedEventArgs e)
+    {
+        _editingGpuCurve = ReferenceEquals(sender, BtnCurveGpu);
+        RefreshFanChartView();
+        RefreshTelemetryOnly();
+    }
+
+    private void ResetCurve_Click(object sender, RoutedEventArgs e)
+    {
+        if (_editingGpuCurve) _draftGpuCurve = FanSafetyGuard.DefaultGpuCurve;
+        else _draftCpuCurve = FanSafetyGuard.DefaultCpuCurve;
+        RefreshFanChartView();
+    }
+
+    private void ApplyCurve_Click(object sender, RoutedEventArgs e) =>
+        _app.ApplyCustomFanCurves(_draftCpuCurve, _draftGpuCurve);
+
+    private void FanOffsetSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (_isBinding) return;
-
-        int c1 = (int)Math.Round(CpuMid1Slider.Value);
-        int c2 = (int)Math.Round(CpuMid2Slider.Value);
-        if (ReferenceEquals(sender, CpuMid1Slider) && c1 > c2) CpuMid2Slider.Value = c2 = c1;
-        else if (ReferenceEquals(sender, CpuMid2Slider) && c2 < c1) CpuMid1Slider.Value = c1 = c2;
-
-        int g1 = (int)Math.Round(GpuMid1Slider.Value);
-        int g2 = (int)Math.Round(GpuMid2Slider.Value);
-        if (ReferenceEquals(sender, GpuMid1Slider) && g1 > g2) GpuMid2Slider.Value = g2 = g1;
-        else if (ReferenceEquals(sender, GpuMid2Slider) && g2 < g1) GpuMid1Slider.Value = g1 = g2;
-
-        CpuMid1Text.Text = $"{c1}%";
-        CpuMid2Text.Text = $"{c2}%";
-        GpuMid1Text.Text = $"{g1}%";
-        GpuMid2Text.Text = $"{g2}%";
+        int pct = (int)Math.Round(FanOffsetSlider.Value);
+        FanOffsetValueText.Text = $"+{pct}%";
     }
 
-    private void ApplyCurve_Click(object sender, RoutedEventArgs e)
+    private void FanOffsetSlider_Commit(object sender, DragCompletedEventArgs e) => CommitFanOffset();
+    private void FanOffsetSlider_MouseUp(object sender, MouseButtonEventArgs e) => CommitFanOffset();
+    private void FanOffsetSlider_KeyUp(object sender, KeyEventArgs e) => CommitFanOffset();
+
+    private void CommitFanOffset()
     {
-        var cpu = new FanCurvePoint[]
-        {
-            new(45, 28),
-            new(60, (int)Math.Round(CpuMid1Slider.Value)),
-            new(80, (int)Math.Round(CpuMid2Slider.Value)),
-            new(95, 100),
-        };
-        var gpu = new FanCurvePoint[]
-        {
-            new(45, 28),
-            new(60, (int)Math.Round(GpuMid1Slider.Value)),
-            new(80, (int)Math.Round(GpuMid2Slider.Value)),
-            new(95, 100),
-        };
-        _app.ApplyCustomFanCurves(cpu, gpu);
+        if (_isBinding) return;
+        int pct = (int)Math.Round(FanOffsetSlider.Value);
+        if (pct == _app.ActiveFanOffsetPercent) return;
+        _app.SetFanOffsetPercent(pct);
+    }
+
+    private void FanOffsetStep_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn || btn.Tag is not string deltaStr || !int.TryParse(deltaStr, out int delta)) return;
+        int next = Math.Clamp(_app.ActiveFanOffsetPercent + delta, 0, 100);
+        _app.SetFanOffsetPercent(next);
+    }
+
+    private void KbBootCheckBox_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_isBinding) return;
+        _app.SetKeyboardBootEnabled(KbBootCheckBox.IsChecked == true);
+    }
+
+    private void PrefWinLock_Click(object sender, RoutedEventArgs e) => _app.ToggleWinKeyLock();
+
+    private void PrefTouchpad_Click(object sender, RoutedEventArgs e) => _app.ToggleTouchpad();
+
+    private void PrefKeyLock_Click(object sender, RoutedEventArgs e)
+    {
+        if (ReferenceEquals(sender, BtnPrefCaps)) _app.ToggleKeyboardLock("Caps");
+        else if (ReferenceEquals(sender, BtnPrefNum)) _app.ToggleKeyboardLock("Num");
+        else if (ReferenceEquals(sender, BtnPrefScr)) _app.ToggleKeyboardLock("Scr");
     }
 
     private void FlexiCharger_Click(object sender, RoutedEventArgs e)
     {
-        FlexiChargerMode mode = ReferenceEquals(sender, BtnBattery100)
-            ? FlexiChargerMode.Maximum100
-            : FlexiChargerMode.Recommended80;
-        _app.SetFlexiCharger(mode);
+        if (ReferenceEquals(sender, BtnBattery100))
+        {
+            _app.SetFlexiCharger(FlexiChargerMode.Maximum100);
+        }
+        else if (ReferenceEquals(sender, BtnBattery80))
+        {
+            _app.SetFlexiCharger(FlexiChargerMode.Recommended80);
+        }
+        else if (ReferenceEquals(sender, BtnBatteryCustom))
+        {
+            _app.SetFlexiCharger(FlexiChargerMode.Custom, _app.Config.FlexiCustomStartPercent, _app.Config.FlexiCustomStopPercent);
+            if (_activeDrawer != DrawerTab.Power) SetDrawerTab(DrawerTab.Power);
+        }
+    }
+
+    private void FlexiSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_isBinding) return;
+        int start = (int)Math.Round(FlexiStartSlider.Value);
+        int stop = (int)Math.Round(FlexiStopSlider.Value);
+        if (ReferenceEquals(sender, FlexiStartSlider) && start > stop - 5)
+        {
+            stop = Math.Min(100, start + 5);
+            FlexiStopSlider.Value = stop;
+            start = Math.Min(start, stop - 5);
+            FlexiStartSlider.Value = start;
+        }
+        else if (ReferenceEquals(sender, FlexiStopSlider) && stop < start + 5)
+        {
+            start = Math.Max(40, stop - 5);
+            FlexiStartSlider.Value = start;
+        }
+        FlexiStartText.Text = $"{start}%";
+        FlexiStopText.Text = $"{stop}%";
+    }
+
+    private void ApplyCustomFlexi_Click(object sender, RoutedEventArgs e)
+    {
+        int start = (int)Math.Round(FlexiStartSlider.Value);
+        int stop = (int)Math.Round(FlexiStopSlider.Value);
+        _app.SetFlexiCharger(FlexiChargerMode.Custom, start, stop);
     }
 
     private void KbLevel_Click(object sender, RoutedEventArgs e)
@@ -364,7 +600,7 @@ public partial class PopupWindow : Window
         _app.SetKeyboardBacklight(level > 0, level, _kbR, _kbG, _kbB);
     }
 
-    private void KbColor_Click(object sender, RoutedEventArgs e)
+    private void KbColorPreset_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button btn || btn.Tag is not string rgbText) return;
         string[] parts = rgbText.Split(',');
@@ -376,12 +612,53 @@ public partial class PopupWindow : Window
             return;
         }
 
-        _kbR = r;
-        _kbG = g;
-        _kbB = b;
+        _kbR = r; _kbG = g; _kbB = b;
+        _isBinding = true;
+        UpdateKbRgbUi(r, g, b);
+        _isBinding = false;
+
         int level = _kbLevel > 0 ? _kbLevel : 2;
         _kbLevel = level;
         _app.SetKeyboardBacklight(true, level, _kbR, _kbG, _kbB);
+    }
+
+    private void KbRgbSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_isBinding) return;
+        _kbR = (byte)Math.Round(KbRedSlider.Value);
+        _kbG = (byte)Math.Round(KbGreenSlider.Value);
+        _kbB = (byte)Math.Round(KbBlueSlider.Value);
+        KbRedText.Text = _kbR.ToString();
+        KbGreenText.Text = _kbG.ToString();
+        KbBlueText.Text = _kbB.ToString();
+        KbColorPreview.Background = new SolidColorBrush(Color.FromRgb(_kbR, _kbG, _kbB));
+        KbColorHexText.Text = $"#{_kbR:X2}{_kbG:X2}{_kbB:X2}";
+    }
+
+    private void KbRgbSlider_Commit(object sender, DragCompletedEventArgs e) => CommitKbRgb();
+    private void KbRgbSlider_MouseUp(object sender, MouseButtonEventArgs e) => CommitKbRgb();
+
+    private void CommitKbRgb()
+    {
+        if (_isBinding) return;
+        int level = _kbLevel > 0 ? _kbLevel : 2;
+        _kbLevel = level;
+        _app.SetKeyboardBacklight(true, level, _kbR, _kbG, _kbB);
+    }
+
+    private void KbSleep_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn) return;
+        int sec = btn.Name switch
+        {
+            nameof(BtnSleep15) => 15,
+            nameof(BtnSleep30) => 30,
+            nameof(BtnSleep60) => 60,
+            nameof(BtnSleep300) => 300,
+            _ => 0,
+        };
+        _kbSleepSeconds = sec;
+        _app.SetKeyboardSleepTimer(sec);
     }
 
     private void BoostCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -393,7 +670,6 @@ public partial class PopupWindow : Window
     private void CpuSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (_isBinding) return;
-
         int min = (int)Math.Round(MinCpuSlider.Value);
         int max = (int)Math.Round(MaxCpuSlider.Value);
         if (ReferenceEquals(sender, MinCpuSlider) && min > max)
@@ -448,10 +724,49 @@ public partial class PopupWindow : Window
         _app.SetAutoSwitchAcDc(AutoSwitchCheckBox.IsChecked == true);
     }
 
-    private void HotkeyOsdCheckBox_Changed(object sender, RoutedEventArgs e)
+    private void ShowOsdCheckBox_Changed(object sender, RoutedEventArgs e)
     {
         if (_isBinding) return;
-        _app.SetHotkeyAndOsd(HotkeyOsdCheckBox.IsChecked == true);
+        _app.SetShowOsd(ShowOsdCheckBox.IsChecked == true);
+    }
+
+    private void HotkeyEnabledCheckBox_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_isBinding) return;
+        _app.SetHotkeyConfig(
+            HotkeyEnabledCheckBox.IsChecked == true,
+            _app.Config.HotkeyModifiers,
+            _app.Config.HotkeyVirtualKey);
+    }
+
+    private void RecordHotkey_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isRecordingHotkey)
+        {
+            CancelHotkeyRecording();
+            return;
+        }
+
+        _isRecordingHotkey = true;
+        _app.PauseGlobalHotkey(true);
+        BtnRecordHotkey.Content = "Press shortcut... (Esc cancels)";
+        BtnRecordHotkey.Tag = "Active";
+        HotkeyHintText.Text = "Hold Ctrl, Alt, or Shift + press A-Z, 0-9, or F1-F12...";
+    }
+
+    private void ResetHotkey_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isRecordingHotkey) CancelHotkeyRecording();
+        _app.SetHotkeyConfig(true, AppConfig.HotkeyModCtrl | AppConfig.HotkeyModAlt, 0x50);
+    }
+
+    private void CancelHotkeyRecording()
+    {
+        _isRecordingHotkey = false;
+        _app.PauseGlobalHotkey(false);
+        BtnRecordHotkey.Content = AppConfig.FormatHotkey(_app.Config.HotkeyModifiers, _app.Config.HotkeyVirtualKey);
+        BtnRecordHotkey.Tag = _app.Config.EnableGlobalHotkey ? "Active" : null;
+        HotkeyHintText.Text = "Click button then press Ctrl/Alt/Shift + A-Z, 0-9, or F1-F12.";
     }
 
     private void AutoStartCheckBox_Changed(object sender, RoutedEventArgs e)
@@ -466,17 +781,61 @@ public partial class PopupWindow : Window
 
     private void Window_Deactivated(object? sender, EventArgs e)
     {
+        if (_isRecordingHotkey) CancelHotkeyRecording();
         _lastDeactivatedTick = Environment.TickCount64;
         Hide();
         _app.OnPopupHidden();
     }
 
-    private void Window_KeyDown(object sender, KeyEventArgs e)
+    private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (_isRecordingHotkey)
+        {
+            e.Handled = true;
+            Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+
+            if (key == Key.Escape)
+            {
+                CancelHotkeyRecording();
+                return;
+            }
+
+            if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt
+                or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin)
+            {
+                return;
+            }
+
+            uint mods = 0;
+            if ((Keyboard.Modifiers & ModifierKeys.Alt) != 0) mods |= AppConfig.HotkeyModAlt;
+            if ((Keyboard.Modifiers & ModifierKeys.Control) != 0) mods |= AppConfig.HotkeyModCtrl;
+            if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0) mods |= AppConfig.HotkeyModShift;
+
+            uint vk = (uint)KeyInterop.VirtualKeyFromKey(key);
+            if (!AppConfig.IsValidHotkey(mods, vk))
+            {
+                HotkeyHintText.Text = "Must include Ctrl, Alt, or Shift + A-Z, 0-9, or F1-F12.";
+                return;
+            }
+
+            _isRecordingHotkey = false;
+            _app.SetHotkeyConfig(true, mods, vk);
+            HotkeyHintText.Text = "Shortcut saved and active.";
+            return;
+        }
+
         if (e.Key == Key.Escape)
         {
-            Hide();
-            _app.OnPopupHidden();
+            if (_activeDrawer != DrawerTab.None)
+            {
+                SetDrawerTab(DrawerTab.None);
+            }
+            else
+            {
+                Hide();
+                _app.OnPopupHidden();
+            }
+            e.Handled = true;
         }
     }
 

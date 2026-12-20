@@ -1,19 +1,17 @@
 using System.Runtime.InteropServices;
 using System.Windows.Interop;
+using ClevoCore.Models;
 
 namespace ProjectCCCAA7P.Tray;
 
 /// <summary>
-/// Lightweight Win32 RegisterHotKey listener (Ctrl+Alt+P) on a hidden message-only HWND.
+/// Lightweight Win32 RegisterHotKey listener on a hidden message-only HWND supporting customizable shortcuts.
 /// </summary>
 internal sealed class GlobalHotkeyService : IDisposable
 {
     private const int HotkeyId = 0x5043; // "PC"
     private const int WmHotkey = 0x0312;
-    private const uint ModAlt = 0x0001;
-    private const uint ModControl = 0x0002;
     private const uint ModNoRepeat = 0x4000;
-    private const uint VkP = 0x50;
     private static readonly nint HwndMessage = new(-3);
 
     private readonly HwndSource _source;
@@ -36,23 +34,28 @@ internal sealed class GlobalHotkeyService : IDisposable
         _source.AddHook(WndProc);
     }
 
-    public bool SetEnabled(bool enabled)
+    public bool Configure(bool enabled, uint modifiers, uint virtualKey)
     {
         if (_disposed) return false;
 
-        if (enabled && !_registered)
-        {
-            _registered = RegisterHotKey(_source.Handle, HotkeyId, ModControl | ModAlt | ModNoRepeat, VkP);
-            return _registered;
-        }
-
-        if (!enabled && _registered)
+        if (_registered)
         {
             UnregisterHotKey(_source.Handle, HotkeyId);
             _registered = false;
         }
 
-        return true;
+        if (!enabled)
+        {
+            return true;
+        }
+
+        if (!AppConfig.IsValidHotkey(modifiers, virtualKey))
+        {
+            return false;
+        }
+
+        _registered = RegisterHotKey(_source.Handle, HotkeyId, modifiers | ModNoRepeat, virtualKey);
+        return _registered;
     }
 
     private nint WndProc(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)

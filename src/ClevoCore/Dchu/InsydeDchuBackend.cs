@@ -205,15 +205,35 @@ public sealed class InsydeDchuBackend : IDchuBackend
         }
     }
 
+    public int ReadFanOffsetPercent()
+    {
+        byte[] data = ReadApp(CommandMap.AppPageFan, CommandMap.AppOffsetFanOffset, 1);
+        return Math.Clamp((int)data[0], 0, 100);
+    }
+
+    public void SetFanOffsetPercent(int offsetPercent)
+    {
+        int clamped = Math.Clamp(offsetPercent, 0, 100);
+        byte[] payload = CommandMap.EncodeFanOffsetPayload(clamped);
+        byte[] appMirror = [(byte)clamped];
+
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            _setData(CommandMap.CmdMasterControl, payload, payload.Length);
+            _writeAppSettings(CommandMap.AppPageFan, CommandMap.AppOffsetFanOffset, 1, ref appMirror[0]);
+        }
+    }
+
     public FlexiChargerMode? ReadFlexiCharger()
     {
         byte[] data = ReadApp(CommandMap.AppPageState, CommandMap.AppOffsetFlexiCharger, 1);
         return CommandMap.DecodeFlexiChargerByte(data[0]);
     }
 
-    public void SetFlexiCharger(FlexiChargerMode mode)
+    public void SetFlexiCharger(FlexiChargerMode mode, int customStartPercent = 70, int customStopPercent = 80)
     {
-        byte[] payload = CommandMap.EncodeFlexiChargerPayload(mode);
+        byte[] payload = CommandMap.EncodeFlexiChargerPayload(mode, customStartPercent, customStopPercent);
         byte[] outBuf = new byte[CommandMap.BufferSize];
         byte[] appByte = [CommandMap.ToAppFlexiChargerByte(mode)];
 
@@ -233,13 +253,47 @@ public sealed class InsydeDchuBackend : IDchuBackend
         byte g = page2[CommandMap.AppOffsetKbGrb];
         byte r = page2[CommandMap.AppOffsetKbGrb + 1];
         byte b = page2[CommandMap.AppOffsetKbGrb + 2];
-        return new KeyboardBacklightState(enabled, level, r, g, b);
+        bool sleepOn = page2[CommandMap.AppOffsetKbSleepEnabled] != 0;
+        int sleepSeconds = sleepOn ? BitConverter.ToUInt16(page2, CommandMap.AppOffsetKbSleepSeconds) : 0;
+        bool bootEnabled = page2[CommandMap.AppOffsetKbBootEnabled] != 0;
+        return new KeyboardBacklightState(enabled, level, r, g, b, sleepSeconds, bootEnabled);
+    }
+
+    public void SetKeyboardBootEnabled(bool enabled)
+    {
+        byte[] payload = CommandMap.EncodeKeyboardBootPayload(enabled);
+        byte[] appMirror = [(byte)(enabled ? 0x01 : 0x00)];
+
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            _setData(CommandMap.CmdMasterControl, payload, payload.Length);
+            _writeAppSettings(CommandMap.AppPageKeyboard, CommandMap.AppOffsetKbBootEnabled, 1, ref appMirror[0]);
+        }
+    }
+
+    public void SetKeyboardSleepTimer(int timeoutSeconds)
+    {
+        byte[] payload = CommandMap.EncodeKeyboardSleepTimerPayload(timeoutSeconds);
+        byte[] enableMirror = [(byte)(timeoutSeconds > 0 ? 0x01 : 0x00)];
+        ushort clamped = (ushort)(timeoutSeconds > 0 ? Math.Clamp(timeoutSeconds, 5, 3600) : 0);
+        byte[] secMirror = BitConverter.GetBytes(clamped);
+
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            _setData(CommandMap.CmdMasterControl, payload, payload.Length);
+            _writeAppSettings(CommandMap.AppPageKeyboard, CommandMap.AppOffsetKbSleepEnabled, 1, ref enableMirror[0]);
+            if (timeoutSeconds > 0)
+            {
+                _writeAppSettings(CommandMap.AppPageKeyboard, CommandMap.AppOffsetKbSleepSeconds, 2, ref secMirror[0]);
+            }
+        }
     }
 
     public void SetKeyboardBacklight(bool enabled, int brightnessLevel, byte r, byte g, byte b)
     {
         int clampedLevel = enabled ? Math.Clamp(brightnessLevel, 1, 4) : 0;
-        byte[] enablePayload = CommandMap.EncodeKeyboardEnabledPayload(enabled);
         byte[] brightnessPayload = CommandMap.EncodeKeyboardBrightnessPayload(clampedLevel);
         byte[] colorPayload = CommandMap.EncodeKeyboardColorPayload(r, g, b);
 
@@ -249,7 +303,7 @@ public sealed class InsydeDchuBackend : IDchuBackend
         lock (_sync)
         {
             ThrowIfDisposed();
-            _setData(CommandMap.CmdMasterControl, enablePayload, enablePayload.Length);
+            // Live brightness is controlled via 0x67/0xF4 without touching 0x79/0x1E (boot backlight flag).
             _setData(CommandMap.CmdKeyboardLed, brightnessPayload, brightnessPayload.Length);
             if (enabled)
             {

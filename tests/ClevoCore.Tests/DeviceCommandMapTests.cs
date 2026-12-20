@@ -32,6 +32,14 @@ public sealed class DeviceCommandMapTests
     }
 
     [Fact]
+    public void FanOffset_EncodesVerifiedSubCmd0EAndClamps()
+    {
+        Assert.Equal([0x00, 0x00, 0x00, 0x0E], _map.EncodeFanOffsetPayload(0));
+        Assert.Equal([0x40, 0x00, 0x00, 0x0E], _map.EncodeFanOffsetPayload(25)); // Round(255 * 0.25) = 64 = 0x40
+        Assert.Equal([0xFF, 0x00, 0x00, 0x0E], _map.EncodeFanOffsetPayload(150));
+    }
+
+    [Fact]
     public void KeyboardAndFlexiCharger_EncodeVerifiedPayloads()
     {
         Assert.Equal([0x00, 0x00, 0x00, 0xF4], _map.EncodeKeyboardBrightnessPayload(0));
@@ -40,10 +48,20 @@ public sealed class DeviceCommandMapTests
 
         // Verified byte order: [G, R, B, 0xF0]
         Assert.Equal([0x00, 0x7F, 0xC8, 0xF0], _map.EncodeKeyboardColorPayload(r: 0x7F, g: 0x00, b: 0xC8));
-        Assert.Equal([0x01, 0x00, 0x00, 0x1E], _map.EncodeKeyboardEnabledPayload(true));
+        Assert.Equal([0x01, 0x00, 0x00, 0x1E], _map.EncodeKeyboardBootPayload(true));
+        Assert.Equal([0x00, 0x00, 0x00, 0x1E], _map.EncodeKeyboardBootPayload(false));
 
         Assert.Equal([0x1F, 0x00, 95, 100], _map.EncodeFlexiChargerPayload(FlexiChargerMode.Maximum100));
         Assert.Equal([0x1F, 0x01, 70, 80], _map.EncodeFlexiChargerPayload(FlexiChargerMode.Recommended80));
+        Assert.Equal([0x1F, 0x01, 60, 80], _map.EncodeFlexiChargerPayload(FlexiChargerMode.Custom, 60, 80));
+        // Enforces minimum 5% start/stop hysteresis gap
+        Assert.Equal([0x1F, 0x01, 75, 80], _map.EncodeFlexiChargerPayload(FlexiChargerMode.Custom, 90, 80));
+        Assert.Equal(FlexiChargerMode.Custom, _map.DecodeFlexiChargerByte(0x02));
+
+        // Keyboard LED sleep timer (CC40.exe 0x06000042/0x06000043)
+        Assert.Equal([0x00, 0x00, 0x00, 0x18], _map.EncodeKeyboardSleepTimerPayload(0));
+        Assert.Equal([0xFF, 0x1E, 0x00, 0x18], _map.EncodeKeyboardSleepTimerPayload(30));
+        Assert.Equal([0xFF, 0x2C, 0x01, 0x18], _map.EncodeKeyboardSleepTimerPayload(300));
     }
 
     [Fact]
@@ -103,5 +121,76 @@ public sealed class DeviceCommandMapTests
         var ec = new EcTelemetry(60, 2200, 30, 55, 2100, 28);
         Assert.Null(GpuTelemetry.GetSafeGpuTempC(ec, GpuPowerState.AsleepD3));
         Assert.Equal(55, GpuTelemetry.GetSafeGpuTempC(ec, GpuPowerState.ActiveD0));
+    }
+
+    [Fact]
+    public void DecodeHotkeyEvent_MapsAllVerifiedAspireA715_59GAcpiCodes()
+    {
+        Assert.Equal(EcHotkeyEvent.OpenControlCenter, _map.DecodeHotkeyEvent(0x95));
+        Assert.Equal(EcHotkeyEvent.TouchpadToggled, _map.DecodeHotkeyEvent(0xFD));
+        Assert.Equal(EcHotkeyEvent.CameraToggled, _map.DecodeHotkeyEvent(0xF6));
+        Assert.Equal(EcHotkeyEvent.FanMaxToggled, _map.DecodeHotkeyEvent(0x8F));
+        Assert.Equal(EcHotkeyEvent.KbBacklightCycleColor, _map.DecodeHotkeyEvent(0x83));
+        Assert.Equal(EcHotkeyEvent.KbBacklightToggle, _map.DecodeHotkeyEvent(0x9F));
+        Assert.Equal(EcHotkeyEvent.KbBacklightDim, _map.DecodeHotkeyEvent(0x81));
+        Assert.Equal(EcHotkeyEvent.KbBacklightBrighten, _map.DecodeHotkeyEvent(0x82));
+        Assert.Equal(EcHotkeyEvent.Unknown, _map.DecodeHotkeyEvent(0xFC));
+    }
+
+    [Fact]
+    public void StepKeyboardBacklight_HandlesToggleDimBrightenAndColorCycle()
+    {
+        int lastLevel = 2;
+        var state = new KeyboardBacklightState(Enabled: false, BrightnessLevel: 0, R: 0, G: 0, B: 0);
+
+        // Brighten from Off with zeroed RGB turns on at Level 1 with non-black fallback color.
+        (state, _) = DeviceCommandMap.StepKeyboardBacklight(state, EcHotkeyEvent.KbBacklightBrighten, ref lastLevel);
+        Assert.True(state.Enabled);
+        Assert.Equal(1, state.BrightnessLevel);
+        Assert.NotEqual((0, 0, 0), (state.R, state.G, state.B));
+
+        // Step up to 3, toggle off, toggle back on -> restores Level 3.
+        (state, _) = DeviceCommandMap.StepKeyboardBacklight(state, EcHotkeyEvent.KbBacklightBrighten, ref lastLevel);
+        (state, _) = DeviceCommandMap.StepKeyboardBacklight(state, EcHotkeyEvent.KbBacklightBrighten, ref lastLevel);
+        Assert.Equal(3, state.BrightnessLevel);
+
+        (state, _) = DeviceCommandMap.StepKeyboardBacklight(state, EcHotkeyEvent.KbBacklightToggle, ref lastLevel);
+        Assert.False(state.Enabled);
+        Assert.Equal(0, state.BrightnessLevel);
+
+        (state, _) = DeviceCommandMap.StepKeyboardBacklight(state, EcHotkeyEvent.KbBacklightToggle, ref lastLevel);
+        Assert.True(state.Enabled);
+        Assert.Equal(3, state.BrightnessLevel);
+
+        // Brighten clamps at 4; Dim steps down to 0.
+        (state, _) = DeviceCommandMap.StepKeyboardBacklight(state, EcHotkeyEvent.KbBacklightBrighten, ref lastLevel);
+        (state, _) = DeviceCommandMap.StepKeyboardBacklight(state, EcHotkeyEvent.KbBacklightBrighten, ref lastLevel);
+        Assert.Equal(4, state.BrightnessLevel);
+
+        for (int i = 0; i < 5; i++)
+        {
+            (state, _) = DeviceCommandMap.StepKeyboardBacklight(state, EcHotkeyEvent.KbBacklightDim, ref lastLevel);
+        }
+        Assert.False(state.Enabled);
+        Assert.Equal(0, state.BrightnessLevel);
+
+        // Cycle color from Off turns backlight on with next preset color.
+        (state, string? name1) = DeviceCommandMap.StepKeyboardBacklight(state, EcHotkeyEvent.KbBacklightCycleColor, ref lastLevel);
+        Assert.True(state.Enabled);
+        Assert.NotNull(name1);
+        (KeyboardBacklightState state2, string? name2) = DeviceCommandMap.StepKeyboardBacklight(state, EcHotkeyEvent.KbBacklightCycleColor, ref lastLevel);
+        Assert.NotEqual(name1, name2);
+        Assert.NotEqual((state.R, state.G, state.B), (state2.R, state2.G, state2.B));
+    }
+
+    [Fact]
+    public void AcpiEventListener_StartsRearmsAndDisposesCleanlyOnClevoHost()
+    {
+        using AcpiEventListener? listener = AcpiEventListener.TryStart();
+        if (File.Exists(InsydeDchuBackend.DefaultDllPath))
+        {
+            Assert.NotNull(listener);
+            listener!.Rearm();
+        }
     }
 }

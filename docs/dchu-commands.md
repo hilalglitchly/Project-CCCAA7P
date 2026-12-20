@@ -111,7 +111,7 @@ Confirmed via live `DchuProbe watch` diffs against CC 3.0 clicks:
   - `0x01` — Maximum *(CC 3.0 also uses `0x08` via `0x06000138` for the Max Fan toggle — confirm `0x01` vs `0x08` in Phase 2)*
   - `0x05` — Custom (Offset/Linear)
   - `0x06` — Custom (EC 4-point Fan Table)
-- **Set Fan Duty Offset:** `SetDCHU_Data(0x79, [duty255, 0x00, 0x00, 0x0E], 4)` where `duty255 = (byte)Math.Round(255.0 * pct / 100.0)`
+- **Set Fan Duty Offset / Increment (`%`):** `SetDCHU_Data(0x79, [duty255, 0x00, 0x00, 0x0E], 4)` where `duty255 = (byte)Math.Round(255.0 * pct / 100.0)` + `WriteAppSettings(4, 0x07, 1, [(byte)pct])` *(live-verified on Aspire A715-59G: `+25%` in Auto mode ramped GPU fan `3423 → 3885 RPM`, `0%` restored)*.
 - **Set EC-Native Custom Fan Curve (`0x0E`):** `SetDCHU_Data(0x0E, byte[256], 256)` (`CC40.exe 0x060001AF` & `0x060001B1`).
   - `buf[0x02..0x05]` = CPU `(t1, duty1Byte, t2, duty2Byte)` where `dutyByte = Math.Round(pct * 2.55)`
   - `buf[0x06..0x09]` = GPU `(t1, duty1Byte, t2, duty2Byte)`
@@ -126,7 +126,10 @@ Confirmed via live `DchuProbe watch` diffs against CC 3.0 clicks:
 - **Set RGB Color:** `SetDCHU_Data(0x67, [G, R, B, zonePrefix], 4)`
   - `zonePrefix`: `0xF0` (Zone 1 / All), `0xF1` (Zone 2), `0xF2` (Zone 3), `0xF3` (Touchpad), `0xF6` (Logo)
   - Note: byte order is `[G, R, B, zonePrefix]`, matching `app:2[0x51..0x53]` (`G, R, B`).
-- **LED On/Off:** `SetDCHU_Data(0x79, [onOff, 0x00, 0x00, 0x1E], 4)` (`0x00` = Off, `0x01` = On)
+- **LED Boot State (On/Off at laptop boot):** `SetDCHU_Data(0x79, [onOff, 0x00, 0x00, 0x1E], 4)` (`0x00` = Disabled, `0x01` = Enabled) + `WriteAppSettings(2, 0x24, 1, [onOff])` *(decoupled from live brightness `0x67/0xF4`)*.
+- **LED Idle Sleep Timer (`CC40.exe 0x06000042` / `0x06000043`):**
+  - Disable (Never): `SetDCHU_Data(0x79, [0x00, 0x00, 0x00, 0x18], 4)` + `WriteAppSettings(2, 0x08, 1, [0x00])`
+  - Enable (`seconds`): `packed = ((uint)seconds << 8) + 0xFF` → `SetDCHU_Data(0x79, [0xFF, secLo, secHi, 0x18], 4)` + `WriteAppSettings(2, 0x08, 1, [0x01])` + `WriteAppSettings(2, 0x27, 2, BitConverter.GetBytes((ushort)seconds))`
 
 ### 3.4 FlexiCharger / Battery Charge Limit (`CC40.exe 0x060005F0`, `0x060005F2`, `0x060005F5`)
 - **Supported on Aspire A715-59G:** Yes (confirmed live via `app:1[0x2E]`).
@@ -139,7 +142,27 @@ Confirmed via live `DchuProbe watch` diffs against CC 3.0 clicks:
 
 ---
 
-## 4. Open Verification Items for Phase 2
+## 4. Verified Hardware Fn Events (`ACPI\CLV0001` via `acpibridge1`)
+
+Captured live on Acer Aspire A715-59G using read-only `DchuProbe events` without UAC elevation:
+- **Device Interface:** `\\?\ACPI#CLV0001#1#{86994c74-ad43-4812-b7e7-0c420b5c5fd7}`
+- **Wait Event IOCTL:** `0x00322404` (`inBuf = 8-byte Win32 manual-reset Event HANDLE`, idempotent to re-arm)
+- **Get Notify Value IOCTL:** `0x00322408` (`inBuf = 4 zero bytes`, `outBuf = 8 bytes`, `uint32` code at offset `0`, mirrored by `GetDCHU_Data_Integer(0x01)`; idle value = `0xFC`)
+
+| Notify Code | Physical Key | Hardware / OS Action | App Handler in `ProjectCCCAA7P` |
+| :---: | :--- | :--- | :--- |
+| `0x95` | `Fn + Esc` | Event only (previously opened CC 3.0) | Toggle `PopupWindow` |
+| `0xFD` | `Fn + F1` | Hardware/OS toggles Precision Touchpad | UI badge sync + OSD only (no double-toggle) |
+| `0xF6` | `Fn + F10` | Hardware/OS toggles Camera | OSD only (no double-toggle) |
+| `0x8F` | `Fn + 1` | EC toggles Max Fan (`buf:0x0D[0x0E]: 0x02 ↔ 0x10`) | Sync `ActiveFanMode` + OSD |
+| `0x83` | `Fn + /` | Event only | Cycle KB RGB preset color (`0x67/0xF0`) + OSD |
+| `0x9F` | `Fn + *` | Event only | Toggle KB backlight On/Off (remembers last level) + OSD |
+| `0x81` | `Fn + -` | Event only | Step KB brightness down (`4→0`) + OSD |
+| `0x82` | `Fn + +` | Event only | Step KB brightness up (`0→4`) + OSD |
+
+---
+
+## 5. Open Verification Items for Phase 2
 1. **Anti-Wake dGPU Check (Battery / DC):** Confirm that polling `GetDCHU_Data_Buffer(0x0C)` on Battery does **not** wake the RTX 3050 from D3cold sleep, and observe what `buf:0x0C[0x15]` (GPU temp) returns when the dGPU is asleep.
 2. **Fan Max (`0x01` vs `0x08`) & Custom Curve (`0x0E`):** Confirm exact live behavior of `SetDCHU_Data(0x79, [0x01|0x08, 0, 0, 0x01], 4)` and finish byte-by-byte verification of `SetDCHU_Data(0x0E, ...)` (`0x060001AF`) before wiring Custom Fan Curve writes.
 3. **UAC / Elevation for Writes:** Confirm whether `SetDCHU_Data`, `SetDCHU_DataEx`, and `WriteAppSettings` also work without elevation via `CCDCHUService` or require Administrator privileges.

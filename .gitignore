@@ -2,7 +2,7 @@
 bin/
 obj/
 out/
-publish/
+publish*/
 
 # Visual Studio / IDE
 .vs/
