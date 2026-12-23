@@ -12,12 +12,15 @@ internal sealed class TrayIconService : IDisposable
     private readonly Forms.NotifyIcon _notifyIcon;
     private readonly Forms.ContextMenuStrip _menu;
     private readonly Dictionary<PowerProfileId, Forms.ToolStripMenuItem> _profileItems = new();
+    private readonly Forms.ToolStripMenuItem _fanMenu;
+    private readonly Dictionary<FanMode, Forms.ToolStripMenuItem> _fanItems = new();
     private Icon? _currentIcon;
     private PowerProfileId? _lastIconProfile;
     private bool _disposed;
 
     public event Action? TogglePopupRequested;
     public event Action<PowerProfileId>? ProfileSelected;
+    public event Action<FanMode>? FanModeSelected;
     public event Action? ExitRequested;
 
     public TrayIconService()
@@ -33,6 +36,17 @@ internal sealed class TrayIconService : IDisposable
             _profileItems[id] = item;
             _menu.Items.Add(item);
         }
+
+        _menu.Items.Add(new Forms.ToolStripSeparator());
+        _fanMenu = new Forms.ToolStripMenuItem("Fan");
+        foreach (FanMode mode in Enum.GetValues<FanMode>())
+        {
+            var fanItem = new Forms.ToolStripMenuItem(mode.ToString());
+            fanItem.Click += (_, _) => FanModeSelected?.Invoke(mode);
+            _fanItems[mode] = fanItem;
+            _fanMenu.DropDownItems.Add(fanItem);
+        }
+        _menu.Items.Add(_fanMenu);
 
         _menu.Items.Add(new Forms.ToolStripSeparator());
         _menu.Items.Add("Exit", null, (_, _) => ExitRequested?.Invoke());
@@ -55,6 +69,12 @@ internal sealed class TrayIconService : IDisposable
         UpdateState(PowerProfileId.Quiet, isOnAc: true, currentHz: 144, FanMode.Auto, fanOffsetPercent: 0, cpuTempC: null);
     }
 
+    public void SetFanMenuEnabled(bool enabled)
+    {
+        if (_disposed) return;
+        _fanMenu.Enabled = enabled;
+    }
+
     public void UpdateState(
         PowerProfileId activeProfile,
         bool isOnAc,
@@ -68,6 +88,11 @@ internal sealed class TrayIconService : IDisposable
         foreach (var (id, item) in _profileItems)
         {
             item.Checked = id == activeProfile;
+        }
+
+        foreach (var (mode, item) in _fanItems)
+        {
+            item.Checked = mode == fanMode;
         }
 
         _notifyIcon.Text = AppConfig.FormatTrayTooltip(activeProfile, isOnAc, currentHz, fanMode, fanOffsetPercent, cpuTempC);

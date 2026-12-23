@@ -107,8 +107,20 @@ public partial class App : System.Windows.Application
         _telemetryTimer.Tick += (_, _) => PollTelemetryAndGuard();
 
         _tray = new TrayIconService();
+        _tray.SetFanMenuEnabled(DchuBackend is { IsAvailable: true });
         _tray.TogglePopupRequested += TogglePopup;
         _tray.ProfileSelected += id => SelectProfile(id, rememberForCurrentPowerSource: true, showOsd: Config.ShowOsd);
+        _tray.FanModeSelected += mode =>
+        {
+            SetFanMode(mode, saveConfig: true);
+            Color dot = mode switch
+            {
+                FanMode.Max => Color.FromRgb(255, 92, 92),
+                FanMode.Custom => Color.FromRgb(61, 214, 140),
+                _ => Color.FromRgb(76, 154, 255),
+            };
+            ShowStatusOsd($"Fan {mode}", "Tray menu", dot);
+        };
         _tray.ExitRequested += ShutdownApp;
 
         _hotkey = new GlobalHotkeyService();
