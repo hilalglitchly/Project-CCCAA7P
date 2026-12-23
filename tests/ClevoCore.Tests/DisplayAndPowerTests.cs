@@ -46,6 +46,12 @@ public sealed class DisplayAndPowerTests
         Assert.False(StartupManager.IsValidExecutablePath(""));
         Assert.False(StartupManager.IsValidExecutablePath(@"C:\does-not-exist\fake.exe"));
         Assert.False(StartupManager.IsValidExecutablePath(@"C:\bad""quote\app.exe"));
+
+        string uniqueEvent = $"Local\\ProjectCCCAA7P_QuitTest_{Guid.NewGuid():N}";
+        Assert.False(StartupManager.TrySignalQuit(uniqueEvent));
+        using var listener = new EventWaitHandle(false, EventResetMode.ManualReset, uniqueEvent);
+        Assert.True(StartupManager.TrySignalQuit(uniqueEvent));
+        Assert.True(listener.WaitOne(0));
     }
 
     [Fact]

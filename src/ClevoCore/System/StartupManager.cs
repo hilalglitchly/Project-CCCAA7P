@@ -10,6 +10,27 @@ namespace ClevoCore.Windows;
 public static class StartupManager
 {
     public const string TaskName = "ProjectCCCAA7P";
+    public const string QuitEventName = @"Local\ProjectCCCAA7P_QuitEvent";
+
+    /// <summary>
+    /// Signals a running ProjectCCCAA7P instance to exit gracefully (triggering OnExit fan/WinKey fail-safes).
+    /// </summary>
+    public static bool TrySignalQuit(string eventName = QuitEventName)
+    {
+        try
+        {
+            using EventWaitHandle quitEvent = EventWaitHandle.OpenExisting(eventName);
+            return quitEvent.Set();
+        }
+        catch (WaitHandleCannotBeOpenedException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
 
     public static bool IsAutoStartEnabled()
     {

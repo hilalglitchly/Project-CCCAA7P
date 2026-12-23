@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Builds and installs Project CCCAA7P to %LOCALAPPDATA%\ProjectCCCAA7P\ as a single-file x64 executable.
 .DESCRIPTION
@@ -60,7 +60,30 @@ try {
     Write-Host "[2/5] Checking running ProjectCCCAA7P instances..." -ForegroundColor Cyan
     $running = @(Get-Process -Name 'ProjectCCCAA7P' -ErrorAction SilentlyContinue)
     if ($running.Count -gt 0) {
-        foreach ($proc in $running) {
+        # Request graceful shutdown first so OnExit reverts Fan to Auto+0% and unlocks Win Key.
+        $signaled = $false
+        try {
+            $quitEv = [System.Threading.EventWaitHandle]::OpenExisting('Local\ProjectCCCAA7P_QuitEvent')
+            $signaled = $quitEv.Set()
+            $quitEv.Dispose()
+        }
+        catch {
+            $signaled = $false
+        }
+
+        if ($signaled) {
+            Write-Host "      Sent graceful quit signal; waiting for clean exit..." -ForegroundColor DarkGray
+            $deadline = (Get-Date).AddSeconds(3)
+            while ((Get-Date) -lt $deadline) {
+                if (@(Get-Process -Name 'ProjectCCCAA7P' -ErrorAction SilentlyContinue).Count -eq 0) {
+                    break
+                }
+                Start-Sleep -Milliseconds 150
+            }
+        }
+
+        $remaining = @(Get-Process -Name 'ProjectCCCAA7P' -ErrorAction SilentlyContinue)
+        foreach ($proc in $remaining) {
             try {
                 Stop-Process -Id $proc.Id -Force -ErrorAction Stop
             }
@@ -71,7 +94,9 @@ try {
                 exit 1
             }
         }
-        Start-Sleep -Milliseconds 400
+        if ($remaining.Count -gt 0) {
+            Start-Sleep -Milliseconds 300
+        }
     }
 
     Write-Host "[3/5] Installing to $targetExe..." -ForegroundColor Cyan

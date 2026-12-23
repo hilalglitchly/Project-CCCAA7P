@@ -18,6 +18,8 @@ public partial class App : System.Windows.Application
     private const string SingleInstanceMutexName = @"Local\ProjectCCCAA7P_SingleInstance";
 
     private Mutex? _instanceMutex;
+    private EventWaitHandle? _quitEvent;
+    private RegisteredWaitHandle? _quitWaitHandle;
     private TrayIconService? _tray;
     private GlobalHotkeyService? _hotkey;
     private AcpiEventListener? _acpiEvents;
@@ -50,6 +52,13 @@ public partial class App : System.Windows.Application
     {
         base.OnStartup(e);
 
+        if (e.Args.Any(a => a.Equals("--quit", StringComparison.OrdinalIgnoreCase)))
+        {
+            StartupManager.TrySignalQuit();
+            Shutdown(0);
+            return;
+        }
+
         bool startMinimized = e.Args.Any(a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase));
         _instanceMutex = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out bool createdNew);
         if (!createdNew)
@@ -65,6 +74,21 @@ public partial class App : System.Windows.Application
             Shutdown(0);
             return;
         }
+
+        // Zero-polling named event so install.ps1 or `--quit` triggers full OnExit fan/WinKey fail-safes.
+        _quitEvent = new EventWaitHandle(initialState: false, EventResetMode.ManualReset, StartupManager.QuitEventName);
+        _quitWaitHandle = ThreadPool.RegisterWaitForSingleObject(
+            _quitEvent,
+            static (state, _) =>
+            {
+                if (state is App app)
+                {
+                    app.Dispatcher.BeginInvoke(app.ShutdownApp);
+                }
+            },
+            this,
+            Timeout.Infinite,
+            executeOnlyOnce: true);
 
         // Non-negotiable crash/exit/shutdown fan auto-revert hooks.
         AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
@@ -827,6 +851,8 @@ public partial class App : System.Windows.Application
         _tray?.Dispose();
         _osd?.Close();
         _popup?.Close();
+        _quitWaitHandle?.Unregister(null);
+        _quitEvent?.Dispose();
         _instanceMutex?.Dispose();
         base.OnExit(e);
     }
