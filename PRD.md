@@ -1,7 +1,7 @@
 # Product Requirements Document (PRD) — Project CCCAA7P
 
 > **Working Name:** Project CCCAA7P *(renameable before public release)*
-> **Status:** v1.2 Implemented & Live-Verified on Aspire A715-59G (CC 3.0 UWP Cutover Complete)
+> **Status:** v1.3.0 Implemented & Ready for Live Verification on Aspire A715-59G (CC 3.0 UWP Cutover Complete)
 > **Target Repository Language:** English (UI, code, documentation)
 
 ---
@@ -69,7 +69,9 @@ Four profiles mapped 1:1 to Clevo EC power modes (`0x79/0x19` + `app:1[0x01,0x10
 
 #### Pillar 3: Keyboard Backlight & Battery Charge Limit (FlexiCharger)
 * **Keyboard Backlight (`Kb_Type = 0x06`, single-zone RGB):**
-  * 4 brightness levels + Off (`0x67/0xF4`), preset & custom RGB sliders (`0x67/[G,R,B,0xF0]`), idle sleep timer (`0x79/0x18`: Never / 15s / 30s / 1m / 5m), and **enable/disable backlight on laptop boot** (`0x79/0x1E`, decoupled from live brightness).
+  * 4 brightness levels + Off (`0x67/0xF4`), native WPF `ColorSpectrumPicker` (Hue/Saturation box + brightness bar), editable Hex `#RRGGBB`, 12 curated presets, and 6 user-saved **My Colors** slots (`config.json`).
+  * 4 RGB modes (`KeyboardLightingEngine`): **Static** (0% CPU), **Breathe**, **Rainbow** (HSV color cycle), and **Ambient** (anti-wake GDI `32×18` screen sync with saturation boost & EMA smoothing, zero cursor capture), with `Slow`/`Medium`/`Fast` speed and automatic pause on backlight Off, `SessionLock`, `Suspend`, and Battery (configurable, default ON).
+  * Idle sleep timer (`0x79/0x18`: Never / 15s / 30s / 1m / 5m) and **enable/disable backlight on laptop boot** (`0x79/0x1E`, decoupled from live brightness).
 * **Battery Charge Limit (FlexiCharger, `SetDCHU_DataEx(0x04, [0x1F, ...])`):**
   * **Maximum (100%)**, **Recommended (70–80%)**, and **Custom (%)** with enforced ≥5% start/stop hysteresis gap.
 
@@ -81,7 +83,7 @@ Four profiles mapped 1:1 to Clevo EC power modes (`0x79/0x19` + `app:1[0x01,0x10
   * `Caps Lock`, `Num Lock`, `Scr Lock` via Win32 `user32.dll` (`GetKeyState` + `SendInput`).
 * **Native `ACPI\CLV0001` Hardware `Fn` Listener (`AcpiEventListener`):**
   * Zero-polling Win32 `WaitForMultipleObjects` on `IOCTL_ACPIBIOS_WAIT_EVENT (0x00322404)` + `IOCTL_ACPIBIOS_GET_NOTIFY_VALUE (0x00322408)` with automatic `Rearm()` on resume.
-  * Handles `Fn+Esc` (`0x95` → toggle popup), `Fn+*` (`0x9F` → KB toggle), `Fn+-` (`0x81` → KB dim), `Fn++` (`0x82` → KB brighten), `Fn+/` (`0x83` → cycle RGB preset), plus UI/OSD sync (no double-toggle) for hardware-handled `Fn+1` (`0x8F` Fan Max), `Fn+F1` (`0xFD` Touchpad), and `Fn+F10` (`0xF6` Camera with live PnP On/Off status).
+  * Handles `Fn+Esc` (`0x95` → toggle popup), `Fn+*` (`0x9F` → KB toggle), `Fn+-` (`0x81` → KB dim), `Fn++` (`0x82` → KB brighten), `Fn+/` (`0x83` → cycle RGB mode `Static → Breathe → Rainbow → Ambient`), plus UI/OSD sync (no double-toggle) for hardware-handled `Fn+1` (`0x8F` Fan Max), `Fn+F1` (`0xFD` Touchpad), and `Fn+F10` (`0xF6` Camera with live PnP On/Off status).
 
 #### UX, Settings & System Integration
 * **G-Helper Compact Popup + Left Side Drawer:** Dark native WPF popup (`Fans`, `Power`, `Keyboard`, `Settings` drawer tabs) with dynamic Header Fan Pill (`Fan Max` / `Custom` / `+Offset%`, hidden when Auto + 0%), zero-polling rich tray tooltip (`<= 63` chars), single-instance guard with informative notice, and idle RAM trim via `EmptyWorkingSet` (~15 MB idle RAM, ~0% idle CPU).
@@ -158,8 +160,8 @@ Project-CCCAA7P/
 * **Phase 2 — Verified EC Hardware Integration:** **Completed** (`9045649`). `InsydeDchuBackend`, `FanSafetyGuard`, anti-wake `GpuTelemetry`, FlexiCharger, KB Backlight.
 * **Phase 3 — Hardening & CC 3.0 UWP Cutover:** **Completed** (`d671e4d`). Auto-start, global hotkey, click-through OSD, idle RAM trim (~15.4 MB), DriverStore fallback, CC 3.0 UWP uninstalled & Valorant live-tested.
 * **v1.1 — UX Overhaul, Preference Bar & Native `Fn` Hotkeys:** **Completed** (`b4488e1`). G-Helper side drawer, interactive `FanCurveCanvas`, Fan Increment `%`, Custom FlexiCharger `%`, full RGB/sleep/boot backlight, CPU/battery telemetry, custom hotkey recorder, Preference bar, and zero-polling `ACPI\CLV0001` `Fn` listener.
-* **v1.2 — Daily Polish & Permanent Install:** **Completed**. `3 × 2` Preference grid with hardware-aware `Camera` privacy toggle + accurate `Fn+F10` OSD, dynamic Header Fan Pill, zero-polling rich Tray Tooltip, and `install.ps1` (`%LOCALAPPDATA%\ProjectCCCAA7P\`).
-* **Public Release (`v1.0.0`):** Pending user confirmation — `README.md` update, MIT `LICENSE`, and GitHub Release.
+* **v1.2 — Daily Polish & Permanent Install:** **Completed** (`0425895`, Release `v1.2.0`). `3 × 2` Preference grid with hardware-aware `Camera` privacy toggle + accurate `Fn+F10` OSD, dynamic Header Fan Pill, zero-polling rich Tray Tooltip, `install.ps1`, `README.md`, and MIT `LICENSE`.
+* **v1.3 — RGB Effects, Spectrum Picker, Fan Presets, Tray Fan Submenu & Graceful Quit:** **Completed** (`fda535e`..`66f3303`). Graceful shutdown (`--quit` / `Local\ProjectCCCAA7P_QuitEvent`), tray `Fan` submenu (`Auto`/`Max`/`Custom`), 1-click `Silent`/`Balanced`/`Cool` fan curve presets, `KeyboardLightingEngine` (`Static`/`Breathe`/`Rainbow`/`Ambient` + speed + battery/lock auto-pause + `Fn+/` mode cycle), and native WPF `ColorSpectrumPicker` + Hex + 12 presets + 6 My Colors slots.
 
 ---
 

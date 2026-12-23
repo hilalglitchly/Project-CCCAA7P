@@ -24,7 +24,7 @@ Replaces Clevo Control Center 3.0 (`CLEVOCO.FnhotkeysandOSD`) and its background
 ## Features
 
 - **Compact G-Helper Popup + Collapsible Left Side Drawer (`Fans`, `Power`, `Keyboard`, `Settings`):**
-  - Anchored near the bottom-right taskbar, hides on focus loss, displays dynamic Header Fan Pill (`Fan Max` / `Custom` / `Fan +XX%`) only when non-Auto, and updates a zero-polling rich tray tooltip (`<= 63` chars).
+  - Anchored near the bottom-right taskbar, hides on focus loss, displays dynamic Header Fan Pill (`Fan Max` / `Custom` / `Fan +XX%`) only when non-Auto, includes a tray right-click `Fan` submenu (`Auto` / `Max` / `Custom`), and updates a zero-polling rich tray tooltip (`<= 63` chars).
 - **1-Click Unified Profiles (EC + Windows) & AC/DC Auto-Switching:**
   | Profile | EC Mode | Default CPU Boost (`PERFBOOSTMODE`) | CPU Min / Max | Refresh Rate |
   | :--- | :--- | :--- | :---: | :---: |
@@ -34,7 +34,7 @@ Replaces Clevo Control Center 3.0 (`CLEVOCO.FnhotkeysandOSD`) and its background
   | **Performance** | Performance (`0x02`) | `1` (Enabled) | `5%` / `100%` | `144 Hz` |
   - Automatically restores your last-used AC vs. Battery profile on plug/unplug and wake from sleep (`WM_POWERBROADCAST`).
 - **Fan Control, Interactive Curve Editor & Hardcoded Safety Guardrails (`FanSafetyGuard`):**
-  - Modes: EC-native **Auto**, **Max**, and **Custom** (4-point independent CPU & GPU curve via `0x0E` edited on a native WPF `FanCurveCanvas`) + **Fan Increment / Offset `%`** (`0x79/0x0E`).
+  - Modes: EC-native **Auto**, **Max**, and **Custom** (4-point independent CPU & GPU curve via `0x0E` edited on a native WPF `FanCurveCanvas` with 1-click **Silent / Balanced / Cool** presets) + **Fan Increment / Offset `%`** (`0x79/0x0E`).
   - **≥ 88°C Override:** Forces `FanMode.Max` immediately (3°C hysteresis down to `< 85°C`).
   - **≥ 60°C Floor:** Disallows `0%` fan duty (enforces ≥ 30%).
   - **Guaranteed Auto Revert:** App exit, crash (`UnhandledException` / `DispatcherUnhandledException`), sleep/suspend, and Windows shutdown always reset Fan Offset to **`0%`** and revert EC fan control to **`Auto`**.
@@ -44,11 +44,11 @@ Replaces Clevo Control Center 3.0 (`CLEVOCO.FnhotkeysandOSD`) and its background
 - **FlexiCharger Battery Limit (`0x04/0x1F`):**
   - **Recommended (70–80%)**, **Maximum (100%)**, and **Custom `%`** with enforced ≥ 5% start/stop hysteresis gap.
 - **Full Keyboard Backlight (`Kb_Type = 0x06`, Single-Zone RGB):**
-  - Brightness levels (`Off`, `1–4`), preset swatches + custom RGB sliders, idle sleep timer (`Never`, `15s`, `30s`, `1m`, `5m` via `0x79/0x18`), and **enable/disable backlight on laptop boot** (`0x79/0x1E`).
+  - Brightness levels (`Off`, `1–4`), **4 RGB modes** (`Static` 0% CPU, `Breathe`, `Rainbow`, `Ambient` screen sync with saturation boost & EMA smoothing), `Slow`/`Medium`/`Fast` speed, auto-pause on battery/lock/sleep, native WPF `ColorSpectrumPicker` + Hex `#RRGGBB` + 12 curated presets + 6 saved **My Colors** slots, idle sleep timer (`0x79/0x18`), and **enable/disable backlight on laptop boot** (`0x79/0x1E`).
 - **Preference Bar (`3 × 2` Quick Toggles):**
   - **Win Lock** (signed `HKFltrLib.dll` / `HKKbdFltr.sys`; guaranteed auto-unlock on exit/crash/shutdown), **Touchpad** (`SPI_GETTOUCHPADPARAMETERS` + OS-native `Ctrl+Win+F24`), **Camera** (`cfgmgr32.dll` hardware status + Windows Camera Privacy toggle), **Caps Lock**, **Num Lock**, and **Scr Lock**.
 - **Native Zero-Polling Hardware `Fn` Hotkeys (`ACPI\CLV0001`):**
-  - `Fn + Esc` (`0x95`) toggles popup; `Fn + *` (`0x9F`), `Fn + -` (`0x81`), `Fn + +` (`0x82`), `Fn + /` (`0x83`) control KB backlight on/off, brightness, and RGB color cycle.
+  - `Fn + Esc` (`0x95`) toggles popup; `Fn + *` (`0x9F`), `Fn + -` (`0x81`), `Fn + +` (`0x82`) control KB backlight on/off and brightness; `Fn + /` (`0x83`) cycles RGB lighting mode (`Static → Breathe → Rainbow → Ambient`).
   - Syncs UI & shows click-through OSD without double-toggling hardware-handled `Fn + 1` (Fan Max), `Fn + F1` (Touchpad), and `Fn + F10` (Camera).
 - **Custom Profile Hotkey, Game-Safe OSD & Optional Auto-Start:**
   - Configurable global profile cycle shortcut (default `Ctrl+Alt+P`), click-through non-activating (`WS_EX_NOACTIVATE`) OSD pill, optional Task Scheduler logon auto-start (`--minimized`), and human-readable config at `%APPDATA%\ProjectCCCAA7P\config.json`.
@@ -72,7 +72,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 # Or pass -EnableAutoStart in an Administrator PowerShell to register logon auto-start too
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -EnableAutoStart
 
-# Run unit tests (41 xUnit tests)
+# Run unit tests (43 xUnit tests)
 dotnet test tests/ClevoCore.Tests/ClevoCore.Tests.csproj -c Debug
 ```
 
