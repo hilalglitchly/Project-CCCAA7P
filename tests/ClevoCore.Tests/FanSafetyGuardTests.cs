@@ -84,6 +84,29 @@ public sealed class FanSafetyGuardTests
         Assert.False(FanSafetyGuard.TryRevertToAuto(new FakeBackend { IsAvailable = true, ThrowOnSetFan = true }));
     }
 
+    [Fact]
+    public void GetPresetCurves_ReturnsValidOrderedSafeCurves()
+    {
+        var (sCpu, sGpu) = FanSafetyGuard.GetPresetCurves(FanCurvePreset.Silent);
+        var (bCpu, bGpu) = FanSafetyGuard.GetPresetCurves(FanCurvePreset.Balanced);
+        var (cCpu, cGpu) = FanSafetyGuard.GetPresetCurves(FanCurvePreset.Cool);
+
+        foreach (FanCurvePoint[] curve in new[] { sCpu, sGpu, bCpu, bGpu, cCpu, cGpu })
+        {
+            Assert.Equal(4, curve.Length);
+            Assert.Equal(100, curve[3].DutyPercent);
+            Assert.True(curve[1].DutyPercent >= FanSafetyGuard.MinimumFloorDutyPercent);
+            for (int i = 1; i < curve.Length; i++)
+            {
+                Assert.True(curve[i].TempC > curve[i - 1].TempC);
+                Assert.True(curve[i].DutyPercent >= curve[i - 1].DutyPercent);
+            }
+        }
+
+        Assert.True(sCpu[1].DutyPercent < bCpu[1].DutyPercent && bCpu[1].DutyPercent < cCpu[1].DutyPercent);
+        Assert.True(sGpu[1].DutyPercent < bGpu[1].DutyPercent && bGpu[1].DutyPercent < cGpu[1].DutyPercent);
+    }
+
     private sealed class FakeBackend : IDchuBackend
     {
         public bool IsAvailable { get; init; }

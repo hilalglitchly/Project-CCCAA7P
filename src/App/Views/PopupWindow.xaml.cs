@@ -399,6 +399,20 @@ public partial class PopupWindow : Window
         FanCurvePoint[] activeCurve = _editingGpuCurve ? _draftGpuCurve : _draftCpuCurve;
         FanCurveChart.SetCurve(activeCurve, _editingGpuCurve ? GpuAccentColor : CpuAccentColor);
         UpdateCurveSummaryText(activeCurve);
+        UpdateFanPresetHighlights();
+    }
+
+    private void UpdateFanPresetHighlights()
+    {
+        BtnFanPresetSilent.Tag = MatchesPreset(FanCurvePreset.Silent) ? "Active" : null;
+        BtnFanPresetBalanced.Tag = MatchesPreset(FanCurvePreset.Balanced) ? "Active" : null;
+        BtnFanPresetCool.Tag = MatchesPreset(FanCurvePreset.Cool) ? "Active" : null;
+    }
+
+    private bool MatchesPreset(FanCurvePreset preset)
+    {
+        var (cpu, gpu) = FanSafetyGuard.GetPresetCurves(preset);
+        return _draftCpuCurve.SequenceEqual(cpu) && _draftGpuCurve.SequenceEqual(gpu);
     }
 
     private void UpdateCurveSummaryText(FanCurvePoint[] curve)
@@ -412,6 +426,7 @@ public partial class PopupWindow : Window
         if (_editingGpuCurve) _draftGpuCurve = updated;
         else _draftCpuCurve = updated;
         UpdateCurveSummaryText(updated);
+        UpdateFanPresetHighlights();
     }
 
     private void SetDrawerTab(DrawerTab tab)
@@ -515,6 +530,21 @@ public partial class PopupWindow : Window
         _editingGpuCurve = ReferenceEquals(sender, BtnCurveGpu);
         RefreshFanChartView();
         RefreshTelemetryOnly();
+    }
+
+    private void FanPreset_Click(object sender, RoutedEventArgs e)
+    {
+        FanCurvePreset preset = ReferenceEquals(sender, BtnFanPresetSilent)
+            ? FanCurvePreset.Silent
+            : ReferenceEquals(sender, BtnFanPresetCool)
+                ? FanCurvePreset.Cool
+                : FanCurvePreset.Balanced;
+
+        var (cpu, gpu) = FanSafetyGuard.GetPresetCurves(preset);
+        _draftCpuCurve = cpu;
+        _draftGpuCurve = gpu;
+        RefreshFanChartView();
+        StatusText.Text = $"{preset} fan curve loaded — click Apply Curve to EC.";
     }
 
     private void ResetCurve_Click(object sender, RoutedEventArgs e)

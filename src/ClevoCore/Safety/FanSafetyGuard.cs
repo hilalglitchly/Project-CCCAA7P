@@ -2,6 +2,13 @@ using ClevoCore.Dchu;
 
 namespace ClevoCore.Safety;
 
+public enum FanCurvePreset
+{
+    Silent = 0,
+    Balanced = 1,
+    Cool = 2,
+}
+
 /// <summary>
 /// Non-negotiable thermal safety rules for EC fan control:
 /// 1. Temp >= 88°C forces 85-100% duty (thermal override) with >= 3°C release hysteresis.
@@ -33,6 +40,17 @@ public static class FanSafetyGuard
         new(80, 66),
         new(95, 100),
     ];
+
+    public static (FanCurvePoint[] Cpu, FanCurvePoint[] Gpu) GetPresetCurves(FanCurvePreset preset) => preset switch
+    {
+        FanCurvePreset.Silent => (
+            SanitizeCurve([new(45, 22), new(62, 35), new(80, 55), new(95, 100)]),
+            SanitizeCurve([new(45, 22), new(62, 40), new(80, 58), new(95, 100)])),
+        FanCurvePreset.Cool => (
+            SanitizeCurve([new(45, 35), new(60, 65), new(78, 85), new(92, 100)]),
+            SanitizeCurve([new(45, 35), new(60, 70), new(78, 88), new(92, 100)])),
+        _ => (SanitizeCurve(DefaultCpuCurve), SanitizeCurve(DefaultGpuCurve)),
+    };
 
     public static int EvaluateSafeDuty(int tempC, int requestedDutyPercent)
     {

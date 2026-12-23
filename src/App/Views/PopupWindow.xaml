@@ -50,7 +50,7 @@
 
                 <!-- Drawer Tab 1: Interactive Fan Curve -->
                 <StackPanel x:Name="DrawerFansPanel" Visibility="Collapsed">
-                    <Grid Margin="0,0,0,8">
+                    <Grid Margin="0,0,0,7">
                         <StackPanel Orientation="Horizontal">
                             <Button x:Name="BtnCurveCpu" Content="CPU Fan" Style="{StaticResource PillButtonStyle}" Padding="10,4" FontSize="11" Margin="0,0,6,0" Click="CurveTarget_Click" />
                             <Button x:Name="BtnCurveGpu" Content="GPU Fan" Style="{StaticResource PillButtonStyle}" Padding="10,4" FontSize="11" Click="CurveTarget_Click" />
@@ -61,6 +61,20 @@
                                    FontSize="11"
                                    HorizontalAlignment="Right"
                                    VerticalAlignment="Center" />
+                    </Grid>
+
+                    <!-- Quick 1-click Fan Curve Presets -->
+                    <Grid Margin="0,0,0,7">
+                        <TextBlock Text="PRESET"
+                                   Foreground="{StaticResource TextMuted}"
+                                   FontSize="9.5"
+                                   FontWeight="SemiBold"
+                                   VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button x:Name="BtnFanPresetSilent" Content="Silent" Style="{StaticResource PillButtonStyle}" Padding="9,3" FontSize="10.5" Margin="0,0,5,0" Click="FanPreset_Click" />
+                            <Button x:Name="BtnFanPresetBalanced" Content="Balanced" Style="{StaticResource PillButtonStyle}" Padding="9,3" FontSize="10.5" Margin="0,0,5,0" Click="FanPreset_Click" />
+                            <Button x:Name="BtnFanPresetCool" Content="Cool" Style="{StaticResource PillButtonStyle}" Padding="9,3" FontSize="10.5" Click="FanPreset_Click" />
+                        </StackPanel>
                     </Grid>
 
                     <Border Background="{StaticResource BgSurface}"
