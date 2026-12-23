@@ -34,3 +34,6 @@ Follow these rules strictly on every task in this repository.
 - Keep `OsdWindow` strictly click-through and non-activating (`WS_EX_NOACTIVATE | WS_EX_TRANSPARENT`) so hotkeys never steal focus from fullscreen/borderless games.
 - Translate any UI/visual improvements cleanly into native **WPF XAML** — never introduce web/WebView2 dependencies.
 - Keep unit tests (`ClevoCore.Tests`) covering `FanSafetyGuard`, `AppConfig`, `DeviceCommandMap` (including `StepKeyboardBacklight` and `AcpiEventListener`), `PreferenceManager`, `SystemTelemetry`, and `DisplayManager`.
+
+## 6. Git Workflow
+- **Commit and push each feature individually to GitHub (`origin/main`)** as soon as its build and unit tests pass — do not batch multiple unrelated features into a single commit.
