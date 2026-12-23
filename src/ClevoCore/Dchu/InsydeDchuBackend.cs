@@ -315,6 +315,19 @@ public sealed class InsydeDchuBackend : IDchuBackend
         }
     }
 
+    /// <summary>
+    /// Fast EC-RAM-only RGB update for live animations (Breathe/Rainbow/Ambient); skips AppSettings writes.
+    /// </summary>
+    public void SetKeyboardColorLive(byte r, byte g, byte b)
+    {
+        byte[] colorPayload = CommandMap.EncodeKeyboardColorPayload(r, g, b);
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            _setData(CommandMap.CmdKeyboardLed, colorPayload, colorPayload.Length);
+        }
+    }
+
     private byte[] ReadBuffer(int command)
     {
         byte[] buffer = new byte[CommandMap.BufferSize];

@@ -23,10 +23,15 @@ public partial class App : System.Windows.Application
     private TrayIconService? _tray;
     private GlobalHotkeyService? _hotkey;
     private AcpiEventListener? _acpiEvents;
+    private KeyboardLightingEngine? _kbLighting;
     private PopupWindow? _popup;
     private OsdWindow? _osd;
     private DispatcherTimer? _telemetryTimer;
     private int _lastKbNonZeroLevel = 2;
+    private bool _kbEnabled;
+    private byte _kbBaseR = 127;
+    private byte _kbBaseG;
+    private byte _kbBaseB = 200;
 
     public AppConfig Config { get; private set; } = AppConfig.CreateDefault();
     public PowerManager PowerManager { get; } = new();
@@ -95,6 +100,7 @@ public partial class App : System.Windows.Application
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         SystemEvents.SessionEnding += OnSessionEnding;
         SystemEvents.PowerModeChanged += OnSystemPowerModeChanged;
+        SystemEvents.SessionSwitch += OnSessionSwitch;
 
         Config = AppConfig.Load();
         LastPowerSource = SafeGetPowerSource();
@@ -141,15 +147,25 @@ public partial class App : System.Windows.Application
             try
             {
                 KeyboardBacklightState kb = DchuBackend.ReadKeyboardBacklight();
+                _kbEnabled = kb.Enabled;
                 if (kb.BrightnessLevel > 0)
                 {
                     _lastKbNonZeroLevel = Math.Clamp(kb.BrightnessLevel, 1, 4);
+                }
+                if (kb.R != 0 || kb.G != 0 || kb.B != 0)
+                {
+                    _kbBaseR = kb.R;
+                    _kbBaseG = kb.G;
+                    _kbBaseB = kb.B;
                 }
             }
             catch
             {
                 // Ignore transient EC readback hiccup at startup.
             }
+
+            _kbLighting = new KeyboardLightingEngine(DchuBackend);
+            SyncKeyboardLightingEngine();
         }
 
         _acpiEvents = AcpiEventListener.TryStart();
@@ -474,11 +490,17 @@ public partial class App : System.Windows.Application
         if (DchuBackend is null || !DchuBackend.IsAvailable) return;
         try
         {
+            _kbEnabled = enabled;
             if (enabled && level > 0)
             {
                 _lastKbNonZeroLevel = Math.Clamp(level, 1, 4);
             }
+            _kbBaseR = r;
+            _kbBaseG = g;
+            _kbBaseB = b;
+
             DchuBackend.SetKeyboardBacklight(enabled, level, r, g, b);
+            _kbLighting?.SetBaseColor(r, g, b, enabled);
             _popup?.RefreshView(enabled ? $"KB Backlight: Lv {level} (#{r:X2}{g:X2}{b:X2})." : "KB Backlight: Off.");
         }
         catch (Exception ex)
@@ -486,6 +508,86 @@ public partial class App : System.Windows.Application
             _popup?.RefreshView($"Backlight error: {ex.Message}");
         }
     }
+
+    public void SetKeyboardLightingMode(KeyboardLightingMode mode, bool showOsd = false)
+    {
+        Config.KeyboardMode = mode;
+        TrySaveConfig();
+
+        if (DchuBackend is { IsAvailable: true })
+        {
+            try
+            {
+                if (!_kbEnabled)
+                {
+                    int lvl = Math.Clamp(_lastKbNonZeroLevel, 1, 4);
+                    _kbEnabled = true;
+                    DchuBackend.SetKeyboardBacklight(true, lvl, _kbBaseR, _kbBaseG, _kbBaseB);
+                }
+                else if (mode == KeyboardLightingMode.Static)
+                {
+                    DchuBackend.SetKeyboardColorLive(_kbBaseR, _kbBaseG, _kbBaseB);
+                }
+            }
+            catch
+            {
+                // Ignore transient EC write error; engine will still stay consistent.
+            }
+        }
+
+        SyncKeyboardLightingEngine();
+        string detail = FormatKeyboardModeDetail(mode);
+        _popup?.RefreshView($"KB Mode: {detail}.");
+
+        if (showOsd)
+        {
+            Color dot = mode switch
+            {
+                KeyboardLightingMode.Rainbow => Color.FromRgb(245, 166, 35),
+                KeyboardLightingMode.Ambient => Color.FromRgb(61, 214, 140),
+                _ => Color.FromRgb(_kbBaseR, _kbBaseG, _kbBaseB),
+            };
+            ShowStatusOsd($"KB {mode}", detail, dot);
+        }
+    }
+
+    public void SetKeyboardEffectSpeed(KeyboardEffectSpeed speed)
+    {
+        Config.KeyboardSpeed = speed;
+        TrySaveConfig();
+        SyncKeyboardLightingEngine();
+        _popup?.RefreshView($"KB effect speed: {speed}.");
+    }
+
+    public void SetPauseRgbOnBattery(bool pauseOnBattery)
+    {
+        Config.PauseRgbOnBattery = pauseOnBattery;
+        TrySaveConfig();
+        SyncKeyboardLightingEngine();
+        _popup?.RefreshView(pauseOnBattery ? "RGB effects pause on battery." : "RGB effects active on battery.");
+    }
+
+    private void SyncKeyboardLightingEngine() =>
+        _kbLighting?.Configure(
+            Config.KeyboardMode,
+            Config.KeyboardSpeed,
+            Config.PauseRgbOnBattery,
+            LastPowerSource.IsOnAc,
+            _kbEnabled,
+            _kbBaseR,
+            _kbBaseG,
+            _kbBaseB);
+
+    private string FormatKeyboardModeDetail(KeyboardLightingMode mode) => mode switch
+    {
+        KeyboardLightingMode.Static => $"Static #{_kbBaseR:X2}{_kbBaseG:X2}{_kbBaseB:X2}",
+        KeyboardLightingMode.Breathe => $"Breathe • {Config.KeyboardSpeed}",
+        KeyboardLightingMode.Rainbow => $"Rainbow • {Config.KeyboardSpeed}",
+        KeyboardLightingMode.Ambient => Config.PauseRgbOnBattery && !LastPowerSource.IsOnAc
+            ? "Ambient (paused on battery)"
+            : "Ambient • Screen Sync",
+        _ => mode.ToString(),
+    };
 
     public void SetKeyboardSleepTimer(int timeoutSeconds)
     {
@@ -596,13 +698,25 @@ public partial class App : System.Windows.Application
         if (DchuBackend is not { IsAvailable: true }) return;
         try
         {
-            KeyboardBacklightState cur = DchuBackend.ReadKeyboardBacklight();
-            var (next, colorName) = DeviceCommandMap.StepKeyboardBacklight(cur, action, ref _lastKbNonZeroLevel);
-            DchuBackend.SetKeyboardBacklight(next.Enabled, next.BrightnessLevel, next.R, next.G, next.B);
+            if (action == EcHotkeyEvent.KbBacklightCycleColor)
+            {
+                // Fn + / cycles RGB lighting mode (Static -> Breathe -> Rainbow -> Ambient -> Static).
+                KeyboardLightingMode nextMode = AppConfig.GetNextKeyboardMode(Config.KeyboardMode);
+                SetKeyboardLightingMode(nextMode, showOsd: true);
+                return;
+            }
 
-            string detail = next.Enabled
-                ? (colorName is not null ? $"{colorName} • Level {next.BrightnessLevel}/4" : $"Level {next.BrightnessLevel} / 4")
-                : "Off";
+            KeyboardBacklightState cur = DchuBackend.ReadKeyboardBacklight();
+            var (next, _) = DeviceCommandMap.StepKeyboardBacklight(cur, action, ref _lastKbNonZeroLevel);
+            _kbEnabled = next.Enabled;
+            _kbBaseR = next.R;
+            _kbBaseG = next.G;
+            _kbBaseB = next.B;
+
+            DchuBackend.SetKeyboardBacklight(next.Enabled, next.BrightnessLevel, next.R, next.G, next.B);
+            _kbLighting?.SetBaseColor(next.R, next.G, next.B, next.Enabled);
+
+            string detail = next.Enabled ? $"Level {next.BrightnessLevel} / 4" : "Off";
             _popup?.RefreshView($"KB Backlight: {detail}.");
 
             Color dot = next.Enabled
@@ -763,6 +877,7 @@ public partial class App : System.Windows.Application
     {
         if (e.Mode == PowerModes.Suspend)
         {
+            _kbLighting?.SetSuspended(true);
             FanSafetyGuard.TryRevertToAuto(DchuBackend);
             ActiveFanMode = FanMode.Auto;
             ActiveFanOffsetPercent = 0;
@@ -774,9 +889,11 @@ public partial class App : System.Windows.Application
         if (e.Mode == PowerModes.Resume)
         {
             _acpiEvents?.Rearm();
+            _kbLighting?.SetSuspended(false);
             Dispatcher.BeginInvoke(() =>
             {
                 LastPowerSource = SafeGetPowerSource();
+                _kbLighting?.SetPowerState(LastPowerSource.IsOnAc);
                 PowerProfileId target = Config.AutoSwitchAcDc
                     ? Config.GetProfileForPowerSource(LastPowerSource.IsOnAc)
                     : ActiveProfile;
@@ -791,6 +908,7 @@ public partial class App : System.Windows.Application
         {
             bool previousAc = LastPowerSource.IsOnAc;
             LastPowerSource = SafeGetPowerSource();
+            _kbLighting?.SetPowerState(LastPowerSource.IsOnAc);
 
             if (LastPowerSource.IsOnAc != previousAc && Config.AutoSwitchAcDc)
             {
@@ -802,6 +920,18 @@ public partial class App : System.Windows.Application
                 _popup.RefreshView();
             }
         });
+    }
+
+    private void OnSessionSwitch(object? sender, SessionSwitchEventArgs e)
+    {
+        if (e.Reason == SessionSwitchReason.SessionLock)
+        {
+            _kbLighting?.SetSessionLocked(true);
+        }
+        else if (e.Reason == SessionSwitchReason.SessionUnlock)
+        {
+            _kbLighting?.SetSessionLocked(false);
+        }
     }
 
     private void OnSessionEnding(object? sender, SessionEndingEventArgs e)
@@ -849,11 +979,13 @@ public partial class App : System.Windows.Application
     protected override void OnExit(ExitEventArgs e)
     {
         _telemetryTimer?.Stop();
+        SystemEvents.SessionSwitch -= OnSessionSwitch;
         SystemEvents.PowerModeChanged -= OnSystemPowerModeChanged;
         SystemEvents.SessionEnding -= OnSessionEnding;
         AppDomain.CurrentDomain.UnhandledException -= OnUnhandledException;
         DispatcherUnhandledException -= OnDispatcherUnhandledException;
 
+        _kbLighting?.Dispose();
         FanSafetyGuard.TryRevertToAuto(DchuBackend);
         DchuBackend?.Dispose();
         PreferenceManager.Dispose();

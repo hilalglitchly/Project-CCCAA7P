@@ -134,6 +134,7 @@ public sealed class FanSafetyGuardTests
         public void SetFlexiCharger(FlexiChargerMode mode, int customStartPercent = 70, int customStopPercent = 80) { }
         public KeyboardBacklightState ReadKeyboardBacklight() => default;
         public void SetKeyboardBacklight(bool enabled, int brightnessLevel, byte r, byte g, byte b) { }
+        public void SetKeyboardColorLive(byte r, byte g, byte b) { }
         public void SetKeyboardSleepTimer(int timeoutSeconds) { }
         public void SetKeyboardBootEnabled(bool enabled) { }
         public void Dispose() { }

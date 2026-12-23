@@ -13,6 +13,21 @@ public enum PowerProfileId
     Performance = 3,
 }
 
+public enum KeyboardLightingMode
+{
+    Static = 0,
+    Breathe = 1,
+    Rainbow = 2,
+    Ambient = 3,
+}
+
+public enum KeyboardEffectSpeed
+{
+    Slow = 0,
+    Medium = 1,
+    Fast = 2,
+}
+
 public enum CpuBoostMode
 {
     Disabled = 0,
@@ -71,6 +86,9 @@ public sealed class AppConfig
     public int FlexiCustomStopPercent { get; set; } = 80;
     public int KeyboardSleepSeconds { get; set; } = 0;
     public bool KeyboardBootEnabled { get; set; } = true;
+    public KeyboardLightingMode KeyboardMode { get; set; } = KeyboardLightingMode.Static;
+    public KeyboardEffectSpeed KeyboardSpeed { get; set; } = KeyboardEffectSpeed.Medium;
+    public bool PauseRgbOnBattery { get; set; } = true;
 
     public bool EnableGlobalHotkey { get; set; } = true;
     public bool ShowOsd { get; set; } = true;
@@ -149,6 +167,8 @@ public sealed class AppConfig
         if (!Enum.IsDefined(LastAcProfile)) LastAcProfile = PowerProfileId.Quiet;
         if (!Enum.IsDefined(LastDcProfile)) LastDcProfile = PowerProfileId.PowerSaving;
         if (!Enum.IsDefined(FanMode)) FanMode = FanMode.Auto;
+        if (!Enum.IsDefined(KeyboardMode)) KeyboardMode = KeyboardLightingMode.Static;
+        if (!Enum.IsDefined(KeyboardSpeed)) KeyboardSpeed = KeyboardEffectSpeed.Medium;
         FanOffsetPercent = Math.Clamp(FanOffsetPercent, 0, 100);
 
         CustomCpuCurve = FanSafetyGuard.SanitizeCurve(CustomCpuCurve);
@@ -257,6 +277,15 @@ public sealed class AppConfig
         PowerProfileId.Entertainment => PowerProfileId.Performance,
         PowerProfileId.Performance => PowerProfileId.PowerSaving,
         _ => PowerProfileId.Quiet,
+    };
+
+    public static KeyboardLightingMode GetNextKeyboardMode(KeyboardLightingMode current) => current switch
+    {
+        KeyboardLightingMode.Static => KeyboardLightingMode.Breathe,
+        KeyboardLightingMode.Breathe => KeyboardLightingMode.Rainbow,
+        KeyboardLightingMode.Rainbow => KeyboardLightingMode.Ambient,
+        KeyboardLightingMode.Ambient => KeyboardLightingMode.Static,
+        _ => KeyboardLightingMode.Static,
     };
 
     public static string GetDisplayName(PowerProfileId id) => id switch

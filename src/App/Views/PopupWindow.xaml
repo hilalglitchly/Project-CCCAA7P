@@ -247,7 +247,7 @@
                     </Border>
                 </StackPanel>
 
-                <!-- Drawer Tab 3: Full Keyboard Backlight (Custom RGB + Sleep Timer) -->
+                <!-- Drawer Tab 3: Full Keyboard Backlight (Modes + Custom RGB + Sleep Timer) -->
                 <StackPanel x:Name="DrawerKeyboardPanel" Visibility="Collapsed">
                     <Border Background="{StaticResource BgSurface}"
                             BorderBrush="{StaticResource BorderSubtle}"
@@ -264,6 +264,27 @@
                                     <Button x:Name="BtnKb2" Content="2" Style="{StaticResource PillButtonStyle}" Padding="8,3" FontSize="10.5" Margin="0,0,4,0" Click="KbLevel_Click" />
                                     <Button x:Name="BtnKb3" Content="3" Style="{StaticResource PillButtonStyle}" Padding="8,3" FontSize="10.5" Margin="0,0,4,0" Click="KbLevel_Click" />
                                     <Button x:Name="BtnKb4" Content="4" Style="{StaticResource PillButtonStyle}" Padding="8,3" FontSize="10.5" Click="KbLevel_Click" />
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Lighting Mode (Fn + / cycles) -->
+                            <Grid Margin="0,0,0,6">
+                                <TextBlock Text="MODE (Fn+/)" Foreground="{StaticResource TextMuted}" FontSize="9.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button x:Name="BtnKbModeStatic" Content="Static" Style="{StaticResource PillButtonStyle}" Padding="7,3" FontSize="10" Margin="0,0,4,0" Click="KbMode_Click" />
+                                    <Button x:Name="BtnKbModeBreathe" Content="Breathe" Style="{StaticResource PillButtonStyle}" Padding="7,3" FontSize="10" Margin="0,0,4,0" Click="KbMode_Click" />
+                                    <Button x:Name="BtnKbModeRainbow" Content="Rainbow" Style="{StaticResource PillButtonStyle}" Padding="7,3" FontSize="10" Margin="0,0,4,0" Click="KbMode_Click" />
+                                    <Button x:Name="BtnKbModeAmbient" Content="Ambient" Style="{StaticResource PillButtonStyle}" Padding="7,3" FontSize="10" Click="KbMode_Click" />
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Effect Speed (Breathe / Rainbow) -->
+                            <Grid x:Name="KbSpeedRow" Margin="0,0,0,8">
+                                <TextBlock Text="SPEED" Foreground="{StaticResource TextMuted}" FontSize="9.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button x:Name="BtnKbSpeedSlow" Content="Slow" Style="{StaticResource PillButtonStyle}" Padding="8,2.5" FontSize="10" Margin="0,0,4,0" Click="KbSpeed_Click" />
+                                    <Button x:Name="BtnKbSpeedMed" Content="Medium" Style="{StaticResource PillButtonStyle}" Padding="8,2.5" FontSize="10" Margin="0,0,4,0" Click="KbSpeed_Click" />
+                                    <Button x:Name="BtnKbSpeedFast" Content="Fast" Style="{StaticResource PillButtonStyle}" Padding="8,2.5" FontSize="10" Click="KbSpeed_Click" />
                                 </StackPanel>
                             </Grid>
 
@@ -338,8 +359,15 @@
                             <CheckBox x:Name="KbBootCheckBox"
                                       Style="{StaticResource DarkCheckBoxStyle}"
                                       Content="Enable backlight on laptop boot"
+                                      Margin="0,0,0,6"
                                       Checked="KbBootCheckBox_Changed"
                                       Unchecked="KbBootCheckBox_Changed" />
+
+                            <CheckBox x:Name="KbPauseBatteryCheckBox"
+                                      Style="{StaticResource DarkCheckBoxStyle}"
+                                      Content="Pause RGB effects on battery"
+                                      Checked="KbPauseBatteryCheckBox_Changed"
+                                      Unchecked="KbPauseBatteryCheckBox_Changed" />
                         </StackPanel>
                     </Border>
                 </StackPanel>

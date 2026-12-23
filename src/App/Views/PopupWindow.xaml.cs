@@ -366,9 +366,25 @@ public partial class PopupWindow : Window
                 UpdateKbRgbUi(_kbR, _kbG, _kbB);
                 UpdateKbSleepButtons(_kbSleepSeconds);
                 KbBootCheckBox.IsChecked = kb.BootEnabled;
+                UpdateKbModeUi(_app.Config.KeyboardMode, _app.Config.KeyboardSpeed, _app.Config.PauseRgbOnBattery);
             }
             catch { }
         }
+    }
+
+    private void UpdateKbModeUi(KeyboardLightingMode mode, KeyboardEffectSpeed speed, bool pauseOnBattery)
+    {
+        BtnKbModeStatic.Tag = mode == KeyboardLightingMode.Static ? "Active" : null;
+        BtnKbModeBreathe.Tag = mode == KeyboardLightingMode.Breathe ? "Active" : null;
+        BtnKbModeRainbow.Tag = mode == KeyboardLightingMode.Rainbow ? "Active" : null;
+        BtnKbModeAmbient.Tag = mode == KeyboardLightingMode.Ambient ? "Active" : null;
+
+        bool showSpeed = mode is KeyboardLightingMode.Breathe or KeyboardLightingMode.Rainbow;
+        KbSpeedRow.Visibility = showSpeed ? Visibility.Visible : Visibility.Collapsed;
+        BtnKbSpeedSlow.Tag = speed == KeyboardEffectSpeed.Slow ? "Active" : null;
+        BtnKbSpeedMed.Tag = speed == KeyboardEffectSpeed.Medium ? "Active" : null;
+        BtnKbSpeedFast.Tag = speed == KeyboardEffectSpeed.Fast ? "Active" : null;
+        KbPauseBatteryCheckBox.IsChecked = pauseOnBattery;
     }
 
     private void UpdateKbRgbUi(byte r, byte g, byte b)
@@ -587,6 +603,29 @@ public partial class PopupWindow : Window
     {
         if (_isBinding) return;
         _app.SetKeyboardBootEnabled(KbBootCheckBox.IsChecked == true);
+    }
+
+    private void KbPauseBatteryCheckBox_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_isBinding) return;
+        _app.SetPauseRgbOnBattery(KbPauseBatteryCheckBox.IsChecked == true);
+    }
+
+    private void KbMode_Click(object sender, RoutedEventArgs e)
+    {
+        KeyboardLightingMode mode = ReferenceEquals(sender, BtnKbModeBreathe) ? KeyboardLightingMode.Breathe
+            : ReferenceEquals(sender, BtnKbModeRainbow) ? KeyboardLightingMode.Rainbow
+            : ReferenceEquals(sender, BtnKbModeAmbient) ? KeyboardLightingMode.Ambient
+            : KeyboardLightingMode.Static;
+        _app.SetKeyboardLightingMode(mode);
+    }
+
+    private void KbSpeed_Click(object sender, RoutedEventArgs e)
+    {
+        KeyboardEffectSpeed speed = ReferenceEquals(sender, BtnKbSpeedSlow) ? KeyboardEffectSpeed.Slow
+            : ReferenceEquals(sender, BtnKbSpeedFast) ? KeyboardEffectSpeed.Fast
+            : KeyboardEffectSpeed.Medium;
+        _app.SetKeyboardEffectSpeed(speed);
     }
 
     private void PrefWinLock_Click(object sender, RoutedEventArgs e) => _app.ToggleWinKeyLock();

@@ -61,6 +61,7 @@ public interface IDchuBackend : IDisposable
 
     KeyboardBacklightState ReadKeyboardBacklight();
     void SetKeyboardBacklight(bool enabled, int brightnessLevel, byte r, byte g, byte b);
+    void SetKeyboardColorLive(byte r, byte g, byte b);
     void SetKeyboardSleepTimer(int timeoutSeconds);
     void SetKeyboardBootEnabled(bool enabled);
 }

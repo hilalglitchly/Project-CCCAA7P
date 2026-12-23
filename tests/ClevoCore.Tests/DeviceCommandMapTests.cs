@@ -193,4 +193,41 @@ public sealed class DeviceCommandMapTests
             listener!.Rearm();
         }
     }
+
+    [Fact]
+    public void KeyboardLightingEngine_ColorMathAndModeCycleWorkCorrectly()
+    {
+        // Mode cycle: Static -> Breathe -> Rainbow -> Ambient -> Static
+        Assert.Equal(KeyboardLightingMode.Breathe, AppConfig.GetNextKeyboardMode(KeyboardLightingMode.Static));
+        Assert.Equal(KeyboardLightingMode.Rainbow, AppConfig.GetNextKeyboardMode(KeyboardLightingMode.Breathe));
+        Assert.Equal(KeyboardLightingMode.Ambient, AppConfig.GetNextKeyboardMode(KeyboardLightingMode.Rainbow));
+        Assert.Equal(KeyboardLightingMode.Static, AppConfig.GetNextKeyboardMode(KeyboardLightingMode.Ambient));
+
+        // HSV <-> RGB round-trip on primaries
+        Assert.Equal((255, 0, 0), KeyboardLightingEngine.HsvToRgb(0, 1.0, 1.0));
+        Assert.Equal((0, 255, 0), KeyboardLightingEngine.HsvToRgb(120, 1.0, 1.0));
+        Assert.Equal((0, 0, 255), KeyboardLightingEngine.HsvToRgb(240, 1.0, 1.0));
+        var (h, s, v) = KeyboardLightingEngine.RgbToHsv(0, 200, 255);
+        Assert.InRange(h, 190, 195);
+        Assert.InRange(s, 0.99, 1.0);
+        Assert.InRange(v, 0.99, 1.0);
+
+        // Breathe: phase 0 is trough (~8%), phase 0.5 is peak (100%)
+        var trough = KeyboardLightingEngine.ComputeBreatheColor(200, 100, 50, 0.0);
+        var peak = KeyboardLightingEngine.ComputeBreatheColor(200, 100, 50, 0.5);
+        Assert.Equal((200, 100, 50), peak);
+        Assert.True(trough.R > 0 && trough.R < 30);
+
+        // Rainbow: distinct colors across cycle
+        var r0 = KeyboardLightingEngine.ComputeRainbowColor(0.0);
+        var r1 = KeyboardLightingEngine.ComputeRainbowColor(1.0 / 3.0);
+        Assert.NotEqual(r0, r1);
+
+        // Ambient: saturation boost + EMA smoothing + natural dark scene handling
+        double sr = 0, sg = 0, sb = 0;
+        var a1 = KeyboardLightingEngine.ProcessAmbientSample(160, 120, 120, ref sr, ref sg, ref sb, initialized: false);
+        Assert.True(a1.R > a1.G); // Boosts red saturation over gray
+        var a2 = KeyboardLightingEngine.ProcessAmbientSample(0, 0, 0, ref sr, ref sg, ref sb, initialized: true);
+        Assert.True(a2.R < a1.R && a2.R > 0); // Smooth EMA roll-off, no sudden snap to zero
+    }
 }
