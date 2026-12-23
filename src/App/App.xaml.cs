@@ -509,6 +509,37 @@ public partial class App : System.Windows.Application
         }
     }
 
+    public void PreviewKeyboardColorLive(byte r, byte g, byte b)
+    {
+        if (DchuBackend is not { IsAvailable: true }) return;
+        try
+        {
+            _kbBaseR = r;
+            _kbBaseG = g;
+            _kbBaseB = b;
+            if (_kbEnabled && Config.KeyboardMode == KeyboardLightingMode.Static)
+            {
+                DchuBackend.SetKeyboardColorLive(r, g, b);
+            }
+            else if (_kbEnabled)
+            {
+                _kbLighting?.SetBaseColor(r, g, b, backlightEnabled: true);
+            }
+        }
+        catch
+        {
+            // Ignore transient live-preview EC hiccups while dragging.
+        }
+    }
+
+    public void SaveCustomKeyboardColor(byte r, byte g, byte b)
+    {
+        string hex = AppConfig.FormatHexColor(r, g, b);
+        Config.CustomKeyboardColors = AppConfig.SaveCustomColor(Config.CustomKeyboardColors, hex, maxSlots: 6);
+        TrySaveConfig();
+        _popup?.RefreshView($"Saved {hex} to My Colors.");
+    }
+
     public void SetKeyboardLightingMode(KeyboardLightingMode mode, bool showOsd = false)
     {
         Config.KeyboardMode = mode;

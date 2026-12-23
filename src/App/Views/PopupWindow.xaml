@@ -288,52 +288,67 @@
                                 </StackPanel>
                             </Grid>
 
-                            <!-- Quick Presets + Preview -->
-                            <Grid Margin="0,0,0,8">
+                            <!-- Native WPF Hue/Saturation Spectrum + Brightness Bar -->
+                            <views:ColorSpectrumPicker x:Name="KbSpectrumPicker" Height="96" Margin="0,0,0,7" />
+
+                            <!-- Live Color Preview + Editable Hex (#RRGGBB) + Save to My Colors -->
+                            <Grid Margin="0,0,0,7">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <Border x:Name="KbColorPreview" Width="22" Height="22" CornerRadius="5" Background="#7F00C8" BorderBrush="#6B7280" BorderThickness="1" Margin="0,0,7,0" />
-                                    <TextBlock x:Name="KbColorHexText" Text="#7F00C8" Foreground="{StaticResource TextPrimary}" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    <TextBox x:Name="KbHexInput"
+                                             Text="#7F00C8"
+                                             Width="74"
+                                             MaxLength="7"
+                                             Padding="6,2.5"
+                                             FontSize="11"
+                                             FontWeight="SemiBold"
+                                             Foreground="{StaticResource TextPrimary}"
+                                             Background="#141820"
+                                             BorderBrush="#2C3545"
+                                             BorderThickness="1"
+                                             CaretBrush="{StaticResource AccentBlue}"
+                                             VerticalContentAlignment="Center"
+                                             KeyDown="KbHexInput_KeyDown"
+                                             LostFocus="KbHexInput_LostFocus" />
                                 </StackPanel>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <Button Width="19" Height="19" Margin="0,0,5,0" ToolTip="White" Background="#FFFFFF" BorderBrush="#4A5568" BorderThickness="1" Cursor="Hand" Tag="255,255,255" Click="KbColorPreset_Click" />
-                                    <Button Width="19" Height="19" Margin="0,0,5,0" ToolTip="Ice Blue" Background="#4C9AFF" BorderBrush="#4A5568" BorderThickness="1" Cursor="Hand" Tag="76,154,255" Click="KbColorPreset_Click" />
-                                    <Button Width="19" Height="19" Margin="0,0,5,0" ToolTip="Cyan" Background="#00C8FF" BorderBrush="#4A5568" BorderThickness="1" Cursor="Hand" Tag="0,200,255" Click="KbColorPreset_Click" />
-                                    <Button Width="19" Height="19" Margin="0,0,5,0" ToolTip="Emerald" Background="#3DD68C" BorderBrush="#4A5568" BorderThickness="1" Cursor="Hand" Tag="61,214,140" Click="KbColorPreset_Click" />
-                                    <Button Width="19" Height="19" Margin="0,0,5,0" ToolTip="Amber" Background="#F5A623" BorderBrush="#4A5568" BorderThickness="1" Cursor="Hand" Tag="245,166,35" Click="KbColorPreset_Click" />
-                                    <Button Width="19" Height="19" ToolTip="Coral Red" Background="#FF4D4D" BorderBrush="#4A5568" BorderThickness="1" Cursor="Hand" Tag="255,77,77" Click="KbColorPreset_Click" />
-                                </StackPanel>
+                                <Button Content="+ Save"
+                                        Style="{StaticResource GhostButtonStyle}"
+                                        HorizontalAlignment="Right"
+                                        Padding="8,3"
+                                        FontSize="10.5"
+                                        ToolTip="Save current color to My Colors"
+                                        Click="SaveCustomColor_Click" />
                             </Grid>
 
-                            <!-- Custom RGB Sliders -->
-                            <Grid Margin="0,0,0,4">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="20" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="30" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="R" Foreground="#FF6B6B" FontSize="11" FontWeight="Bold" VerticalAlignment="Center" />
-                                <Slider x:Name="KbRedSlider" Grid.Column="1" Minimum="0" Maximum="255" TickFrequency="1" ValueChanged="KbRgbSlider_ValueChanged" Thumb.DragCompleted="KbRgbSlider_Commit" PreviewMouseLeftButtonUp="KbRgbSlider_MouseUp" />
-                                <TextBlock x:Name="KbRedText" Grid.Column="2" Text="127" Foreground="{StaticResource TextSecondary}" FontSize="10.5" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                            </Grid>
-                            <Grid Margin="0,0,0,4">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="20" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="30" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="G" Foreground="#3DD68C" FontSize="11" FontWeight="Bold" VerticalAlignment="Center" />
-                                <Slider x:Name="KbGreenSlider" Grid.Column="1" Minimum="0" Maximum="255" TickFrequency="1" ValueChanged="KbRgbSlider_ValueChanged" Thumb.DragCompleted="KbRgbSlider_Commit" PreviewMouseLeftButtonUp="KbRgbSlider_MouseUp" />
-                                <TextBlock x:Name="KbGreenText" Grid.Column="2" Text="0" Foreground="{StaticResource TextSecondary}" FontSize="10.5" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                            </Grid>
+                            <!-- 12 Curated Preset Swatches -->
+                            <UniformGrid Columns="12" Margin="0,0,0,7">
+                                <Button Height="18" Margin="1.5" ToolTip="White (#FFFFFF)" Background="#FFFFFF" BorderBrush="#4A5568" BorderThickness="1" Cursor="Hand" Tag="#FFFFFF" Click="KbColorPreset_Click" />
+                                <Button Height="18" Margin="1.5" ToolTip="Warm White (#FFE4B5)" Background="#FFE4B5" BorderBrush="#4A5568" BorderThickness="1" Cursor="Hand" Tag="#FFE4B5" Click="KbColorPreset_Click" />
+                                <Button Height="18" Margin="1.5" ToolTip="Coral Red (#FF4D4D)" Background="#FF4D4D" BorderBrush="#4A5568" BorderThickness="1" Cursor="Hand" Tag="#FF4D4D" Click="KbColorPreset_Click" />
+                                <Button Height="18" Margin="1.5" ToolTip="Crimson (#E60039)" Background="#E60039" BorderBrush="#4A5568" BorderThickness="1" Cursor="Hand" Tag="#E60039" Click="KbColorPreset_Click" />
+                                <Button Height="18" Margin="1.5" ToolTip="Orange (#FF7A00)" Background="#FF7A00" BorderBrush="#4A5568" BorderThickness="1" Cursor="Hand" Tag="#FF7A00" Click="KbColorPreset_Click" />
+                                <Button Height="18" Margin="1.5" ToolTip="Amber (#F5A623)" Background="#F5A623" BorderBrush="#4A5568" BorderThickness="1" Cursor="Hand" Tag="#F5A623" Click="KbColorPreset_Click" />
+                                <Button Height="18" Margin="1.5" ToolTip="Lime (#9CFF2E)" Background="#9CFF2E" BorderBrush="#4A5568" BorderThickness="1" Cursor="Hand" Tag="#9CFF2E" Click="KbColorPreset_Click" />
+                                <Button Height="18" Margin="1.5" ToolTip="Emerald (#3DD68C)" Background="#3DD68C" BorderBrush="#4A5568" BorderThickness="1" Cursor="Hand" Tag="#3DD68C" Click="KbColorPreset_Click" />
+                                <Button Height="18" Margin="1.5" ToolTip="Cyan (#00C8FF)" Background="#00C8FF" BorderBrush="#4A5568" BorderThickness="1" Cursor="Hand" Tag="#00C8FF" Click="KbColorPreset_Click" />
+                                <Button Height="18" Margin="1.5" ToolTip="Ice Blue (#4C9AFF)" Background="#4C9AFF" BorderBrush="#4A5568" BorderThickness="1" Cursor="Hand" Tag="#4C9AFF" Click="KbColorPreset_Click" />
+                                <Button Height="18" Margin="1.5" ToolTip="Deep Blue (#2563EB)" Background="#2563EB" BorderBrush="#4A5568" BorderThickness="1" Cursor="Hand" Tag="#2563EB" Click="KbColorPreset_Click" />
+                                <Button Height="18" Margin="1.5" ToolTip="Purple (#7F00C8)" Background="#7F00C8" BorderBrush="#4A5568" BorderThickness="1" Cursor="Hand" Tag="#7F00C8" Click="KbColorPreset_Click" />
+                            </UniformGrid>
+
+                            <!-- 6 Saved "My Colors" Slots -->
                             <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="20" />
+                                    <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="30" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="B" Foreground="#4C9AFF" FontSize="11" FontWeight="Bold" VerticalAlignment="Center" />
-                                <Slider x:Name="KbBlueSlider" Grid.Column="1" Minimum="0" Maximum="255" TickFrequency="1" ValueChanged="KbRgbSlider_ValueChanged" Thumb.DragCompleted="KbRgbSlider_Commit" PreviewMouseLeftButtonUp="KbRgbSlider_MouseUp" />
-                                <TextBlock x:Name="KbBlueText" Grid.Column="2" Text="200" Foreground="{StaticResource TextSecondary}" FontSize="10.5" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                <TextBlock Text="MY COLORS"
+                                           Foreground="{StaticResource TextMuted}"
+                                           FontSize="9"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,8,0" />
+                                <UniformGrid x:Name="MyColorsGrid" Grid.Column="1" Columns="6" />
                             </Grid>
                         </StackPanel>
                     </Border>

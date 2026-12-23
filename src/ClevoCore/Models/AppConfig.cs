@@ -89,6 +89,10 @@ public sealed class AppConfig
     public KeyboardLightingMode KeyboardMode { get; set; } = KeyboardLightingMode.Static;
     public KeyboardEffectSpeed KeyboardSpeed { get; set; } = KeyboardEffectSpeed.Medium;
     public bool PauseRgbOnBattery { get; set; } = true;
+    public string[] CustomKeyboardColors { get; set; } = DefaultCustomKeyboardColors();
+
+    public static string[] DefaultCustomKeyboardColors() =>
+        ["#FF2E93", "#00F5D4", "#FEE440", "#9B5DE5", "#00BBF9", "#F15BB5"];
 
     public bool EnableGlobalHotkey { get; set; } = true;
     public bool ShowOsd { get; set; } = true;
@@ -178,6 +182,7 @@ public sealed class AppConfig
         FlexiCustomStartPercent = flexiStart;
         FlexiCustomStopPercent = flexiStop;
         KeyboardSleepSeconds = KeyboardSleepSeconds <= 0 ? 0 : Math.Clamp(KeyboardSleepSeconds, 5, 3600);
+        CustomKeyboardColors = NormalizeCustomColors(CustomKeyboardColors);
 
         if (!IsValidHotkey(HotkeyModifiers, HotkeyVirtualKey))
         {
@@ -287,6 +292,72 @@ public sealed class AppConfig
         KeyboardLightingMode.Ambient => KeyboardLightingMode.Static,
         _ => KeyboardLightingMode.Static,
     };
+
+    public static bool TryParseHexColor(string? text, out byte r, out byte g, out byte b)
+    {
+        r = g = b = 0;
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        string s = text.Trim();
+        if (s.StartsWith('#')) s = s[1..];
+        if (s.Length != 6) return false;
+
+        return byte.TryParse(s.AsSpan(0, 2), System.Globalization.NumberStyles.HexNumber, null, out r)
+            && byte.TryParse(s.AsSpan(2, 2), System.Globalization.NumberStyles.HexNumber, null, out g)
+            && byte.TryParse(s.AsSpan(4, 2), System.Globalization.NumberStyles.HexNumber, null, out b);
+    }
+
+    public static string FormatHexColor(byte r, byte g, byte b) => $"#{r:X2}{g:X2}{b:X2}";
+
+    public static string[] SaveCustomColor(IEnumerable<string>? existing, string hex, int maxSlots = 6)
+    {
+        if (!TryParseHexColor(hex, out byte r, out byte g, out byte b))
+        {
+            return NormalizeCustomColors(existing, maxSlots);
+        }
+
+        string normalized = FormatHexColor(r, g, b);
+        var list = new List<string>(maxSlots) { normalized };
+        foreach (string c in NormalizeCustomColors(existing, maxSlots))
+        {
+            if (list.Count >= maxSlots) break;
+            if (!c.Equals(normalized, StringComparison.OrdinalIgnoreCase))
+            {
+                list.Add(c);
+            }
+        }
+        return [.. list];
+    }
+
+    private static string[] NormalizeCustomColors(IEnumerable<string>? colors, int maxSlots = 6)
+    {
+        var list = new List<string>(maxSlots);
+        if (colors is not null)
+        {
+            foreach (string raw in colors)
+            {
+                if (list.Count >= maxSlots) break;
+                if (TryParseHexColor(raw, out byte r, out byte g, out byte b))
+                {
+                    string norm = FormatHexColor(r, g, b);
+                    if (!list.Contains(norm, StringComparer.OrdinalIgnoreCase))
+                    {
+                        list.Add(norm);
+                    }
+                }
+            }
+        }
+
+        foreach (string def in DefaultCustomKeyboardColors())
+        {
+            if (list.Count >= maxSlots) break;
+            if (!list.Contains(def, StringComparer.OrdinalIgnoreCase))
+            {
+                list.Add(def);
+            }
+        }
+
+        return [.. list];
+    }
 
     public static string GetDisplayName(PowerProfileId id) => id switch
     {

@@ -141,5 +141,20 @@ public sealed class DisplayAndPowerTests
         Assert.InRange(longest.Length, 1, 63);
         Assert.Contains("99°C", longest);
         Assert.Contains("Custom +100%", longest);
+
+        // Hex color parsing and My Colors slot management
+        Assert.True(ClevoCore.Models.AppConfig.TryParseHexColor("#7f00c8", out byte r, out byte g, out byte b));
+        Assert.Equal((127, 0, 200), (r, g, b));
+        Assert.True(ClevoCore.Models.AppConfig.TryParseHexColor("00C8FF", out r, out g, out b));
+        Assert.Equal((0, 200, 255), (r, g, b));
+        Assert.False(ClevoCore.Models.AppConfig.TryParseHexColor("#ZZZZZZ", out _, out _, out _));
+
+        string[] saved = ClevoCore.Models.AppConfig.SaveCustomColor(
+            ["#111111", "#222222", "#333333", "#444444", "#555555", "#666666"],
+            "#abcdef",
+            maxSlots: 6);
+        Assert.Equal(6, saved.Length);
+        Assert.Equal("#ABCDEF", saved[0]);
+        Assert.DoesNotContain("#666666", saved);
     }
 }

@@ -47,6 +47,7 @@ public partial class PopupWindow : Window
     private byte _kbG = 0x00;
     private byte _kbB = 0xC8;
     private int _kbSleepSeconds;
+    private long _lastKbPreviewTick;
 
     public PopupWindow(App app)
     {
@@ -80,6 +81,8 @@ public partial class PopupWindow : Window
         }
 
         FanCurveChart.CurveChanged += OnFanCurveChartChanged;
+        KbSpectrumPicker.ColorPreviewChanged += OnKbSpectrumPreview;
+        KbSpectrumPicker.ColorCommitted += OnKbSpectrumCommitted;
         _isBinding = false;
     }
 
@@ -367,8 +370,31 @@ public partial class PopupWindow : Window
                 UpdateKbSleepButtons(_kbSleepSeconds);
                 KbBootCheckBox.IsChecked = kb.BootEnabled;
                 UpdateKbModeUi(_app.Config.KeyboardMode, _app.Config.KeyboardSpeed, _app.Config.PauseRgbOnBattery);
+                RebuildMyColorsGrid();
             }
             catch { }
+        }
+    }
+
+    private void RebuildMyColorsGrid()
+    {
+        MyColorsGrid.Children.Clear();
+        foreach (string hex in _app.Config.CustomKeyboardColors)
+        {
+            if (!AppConfig.TryParseHexColor(hex, out byte r, out byte g, out byte b)) continue;
+            var swatch = new Button
+            {
+                Height = 19,
+                Margin = new Thickness(2, 0, 2, 0),
+                Background = new SolidColorBrush(Color.FromRgb(r, g, b)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(74, 85, 104)),
+                BorderThickness = new Thickness(1),
+                Cursor = System.Windows.Input.Cursors.Hand,
+                ToolTip = $"Saved: {hex}",
+                Tag = hex,
+            };
+            swatch.Click += KbColorPreset_Click;
+            MyColorsGrid.Children.Add(swatch);
         }
     }
 
@@ -387,16 +413,17 @@ public partial class PopupWindow : Window
         KbPauseBatteryCheckBox.IsChecked = pauseOnBattery;
     }
 
-    private void UpdateKbRgbUi(byte r, byte g, byte b)
+    private void UpdateKbRgbUi(byte r, byte g, byte b, bool updateSpectrum = true)
     {
-        KbRedSlider.Value = r;
-        KbGreenSlider.Value = g;
-        KbBlueSlider.Value = b;
-        KbRedText.Text = r.ToString();
-        KbGreenText.Text = g.ToString();
-        KbBlueText.Text = b.ToString();
         KbColorPreview.Background = new SolidColorBrush(Color.FromRgb(r, g, b));
-        KbColorHexText.Text = $"#{r:X2}{g:X2}{b:X2}";
+        if (!KbHexInput.IsKeyboardFocused)
+        {
+            KbHexInput.Text = AppConfig.FormatHexColor(r, g, b);
+        }
+        if (updateSpectrum)
+        {
+            KbSpectrumPicker.SetColor(r, g, b);
+        }
     }
 
     private void UpdateKbSleepButtons(int activeSeconds)
@@ -698,45 +725,68 @@ public partial class PopupWindow : Window
 
     private void KbColorPreset_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button btn || btn.Tag is not string rgbText) return;
-        string[] parts = rgbText.Split(',');
-        if (parts.Length != 3
-            || !byte.TryParse(parts[0], out byte r)
-            || !byte.TryParse(parts[1], out byte g)
-            || !byte.TryParse(parts[2], out byte b))
-        {
-            return;
-        }
+        if (sender is not Button btn || btn.Tag is not string hex) return;
+        if (!AppConfig.TryParseHexColor(hex, out byte r, out byte g, out byte b)) return;
+        ApplySelectedKbColor(r, g, b);
+    }
 
+    private void OnKbSpectrumPreview(byte r, byte g, byte b)
+    {
+        _kbR = r; _kbG = g; _kbB = b;
+        KbColorPreview.Background = new SolidColorBrush(Color.FromRgb(r, g, b));
+        KbHexInput.Text = AppConfig.FormatHexColor(r, g, b);
+
+        // Throttle live EC color preview during drag to ~20 Hz for smooth hardware feedback.
+        long now = Environment.TickCount64;
+        if (now - _lastKbPreviewTick >= 45)
+        {
+            _lastKbPreviewTick = now;
+            _app.PreviewKeyboardColorLive(r, g, b);
+        }
+    }
+
+    private void OnKbSpectrumCommitted(byte r, byte g, byte b) => ApplySelectedKbColor(r, g, b, updateSpectrum: false);
+
+    private void KbHexInput_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        CommitHexInput();
+        Keyboard.ClearFocus();
+    }
+
+    private void KbHexInput_LostFocus(object sender, RoutedEventArgs e) => CommitHexInput();
+
+    private void CommitHexInput()
+    {
+        if (_isBinding) return;
+        if (AppConfig.TryParseHexColor(KbHexInput.Text, out byte r, out byte g, out byte b))
+        {
+            if (r != _kbR || g != _kbG || b != _kbB)
+            {
+                ApplySelectedKbColor(r, g, b);
+            }
+            else
+            {
+                KbHexInput.Text = AppConfig.FormatHexColor(r, g, b);
+            }
+        }
+        else
+        {
+            KbHexInput.Text = AppConfig.FormatHexColor(_kbR, _kbG, _kbB);
+        }
+    }
+
+    private void SaveCustomColor_Click(object sender, RoutedEventArgs e) =>
+        _app.SaveCustomKeyboardColor(_kbR, _kbG, _kbB);
+
+    private void ApplySelectedKbColor(byte r, byte g, byte b, bool updateSpectrum = true)
+    {
         _kbR = r; _kbG = g; _kbB = b;
         _isBinding = true;
-        UpdateKbRgbUi(r, g, b);
+        UpdateKbRgbUi(r, g, b, updateSpectrum);
         _isBinding = false;
 
-        int level = _kbLevel > 0 ? _kbLevel : 2;
-        _kbLevel = level;
-        _app.SetKeyboardBacklight(true, level, _kbR, _kbG, _kbB);
-    }
-
-    private void KbRgbSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (_isBinding) return;
-        _kbR = (byte)Math.Round(KbRedSlider.Value);
-        _kbG = (byte)Math.Round(KbGreenSlider.Value);
-        _kbB = (byte)Math.Round(KbBlueSlider.Value);
-        KbRedText.Text = _kbR.ToString();
-        KbGreenText.Text = _kbG.ToString();
-        KbBlueText.Text = _kbB.ToString();
-        KbColorPreview.Background = new SolidColorBrush(Color.FromRgb(_kbR, _kbG, _kbB));
-        KbColorHexText.Text = $"#{_kbR:X2}{_kbG:X2}{_kbB:X2}";
-    }
-
-    private void KbRgbSlider_Commit(object sender, DragCompletedEventArgs e) => CommitKbRgb();
-    private void KbRgbSlider_MouseUp(object sender, MouseButtonEventArgs e) => CommitKbRgb();
-
-    private void CommitKbRgb()
-    {
-        if (_isBinding) return;
         int level = _kbLevel > 0 ? _kbLevel : 2;
         _kbLevel = level;
         _app.SetKeyboardBacklight(true, level, _kbR, _kbG, _kbB);
