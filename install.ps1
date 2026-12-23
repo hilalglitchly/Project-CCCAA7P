@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Builds and installs Project CCCAA7P to %LOCALAPPDATA%\ProjectCCCAA7P\ as a single-file x64 executable.
 .DESCRIPTION
@@ -89,7 +89,7 @@ try {
             }
             catch {
                 Write-Host ""
-                Write-Host "ERROR: Cannot stop running ProjectCCCAA7P (PID $($proc.Id)) — it is likely running as Administrator." -ForegroundColor Red
+                Write-Host "ERROR: Cannot stop running ProjectCCCAA7P (PID $($proc.Id)) - it is likely running as Administrator." -ForegroundColor Red
                 Write-Host "Please right-click the ProjectCCCAA7P tray icon and choose 'Quit', or re-run .\install.ps1 from an Administrator PowerShell." -ForegroundColor Yellow
                 exit 1
             }
