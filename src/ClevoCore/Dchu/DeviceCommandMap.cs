@@ -3,14 +3,16 @@ using ClevoCore.Models;
 namespace ClevoCore.Dchu;
 
 /// <summary>
-/// Verified Clevo ACPI\CLV0001 notify events captured on Acer Aspire A715-59G.
+/// Verified Clevo ACPI\CLV0001 / OutLog notify events captured on Acer Aspire A715-59G.
 /// </summary>
 public enum EcHotkeyEvent
 {
     Unknown = 0,
     OpenControlCenter,     // 0x95 (Fn + Esc)
-    TouchpadToggled,       // 0xFD (Fn + F1; hardware/OS toggles, sync/OSD only)
-    CameraToggled,         // 0xF6 (Fn + F10; hardware/OS toggles)
+    TouchpadOn,            // 0xFC (Fn + F1 -> enable Precision Touchpad)
+    TouchpadOff,           // 0xFD (Fn + F1 -> disable Precision Touchpad)
+    CameraOn,              // 0xF7 (Fn + F10 -> power on hardware camera via SetCamera 0x22)
+    CameraOff,             // 0xF6 (Fn + F10 -> power off hardware camera via SetCamera 0x22)
     FanMaxToggled,         // 0x8F (Fn + 1; EC toggles buf0D[0E] 0x10, sync/OSD only)
     KbBacklightCycleColor, // 0x83 (Fn + /)
     KbBacklightToggle,     // 0x9F (Fn + *)
@@ -32,11 +34,14 @@ public sealed class DeviceCommandMap
     public int BufferSize { get; init; } = 256;
 
     // WMI Read command IDs
+    public int CmdGetCameraPower { get; init; } = 0x06;
     public int CmdReadTelemetry { get; init; } = 0x0C;
     public int CmdReadFanTable { get; init; } = 0x0D;
+    public int CmdGetAp { get; init; } = 0x46;
 
     // WMI Write command IDs
     public int CmdWriteCustomFanTable { get; init; } = 0x0E;
+    public int CmdSetCameraPower { get; init; } = 0x22;
     public int CmdMasterControl { get; init; } = 0x79;
     public int CmdKeyboardLed { get; init; } = 0x67;
     public int CmdFlexiChargerEx { get; init; } = 0x04;
@@ -73,11 +78,12 @@ public sealed class DeviceCommandMap
     public int AppOffsetFanMode { get; init; } = 0x05;
     public int AppOffsetFanOffset { get; init; } = 0x07;
 
-    // Verified ACPI\CLV0001 notify event codes on Aspire A715-59G (captured via DchuProbe events)
-    public uint EventIdle { get; init; } = 0xFC;
+    // Verified ACPI\CLV0001 / OutLog notify event codes on Aspire A715-59G (captured via DchuProbe + OutLog)
     public uint EventOpenControlCenter { get; init; } = 0x95;
-    public uint EventTouchpadToggled { get; init; } = 0xFD;
-    public uint EventCameraToggled { get; init; } = 0xF6;
+    public uint EventTouchpadOn { get; init; } = 0xFC;
+    public uint EventTouchpadOff { get; init; } = 0xFD;
+    public uint EventCameraOn { get; init; } = 0xF7;
+    public uint EventCameraOff { get; init; } = 0xF6;
     public uint EventFanMaxToggled { get; init; } = 0x8F;
     public uint EventKbBacklightCycleColor { get; init; } = 0x83;
     public uint EventKbBacklightToggle { get; init; } = 0x9F;
@@ -99,8 +105,10 @@ public sealed class DeviceCommandMap
     public EcHotkeyEvent DecodeHotkeyEvent(uint notifyCode)
     {
         if (notifyCode == EventOpenControlCenter) return EcHotkeyEvent.OpenControlCenter;
-        if (notifyCode == EventTouchpadToggled) return EcHotkeyEvent.TouchpadToggled;
-        if (notifyCode == EventCameraToggled) return EcHotkeyEvent.CameraToggled;
+        if (notifyCode == EventTouchpadOn) return EcHotkeyEvent.TouchpadOn;
+        if (notifyCode == EventTouchpadOff) return EcHotkeyEvent.TouchpadOff;
+        if (notifyCode == EventCameraOn) return EcHotkeyEvent.CameraOn;
+        if (notifyCode == EventCameraOff) return EcHotkeyEvent.CameraOff;
         if (notifyCode == EventFanMaxToggled) return EcHotkeyEvent.FanMaxToggled;
         if (notifyCode == EventKbBacklightCycleColor) return EcHotkeyEvent.KbBacklightCycleColor;
         if (notifyCode == EventKbBacklightToggle) return EcHotkeyEvent.KbBacklightToggle;
@@ -223,6 +231,12 @@ public sealed class DeviceCommandMap
 
     public byte[] EncodeKeyboardBootPayload(bool enabled) =>
         [(byte)(enabled ? 0x01 : 0x00), 0x00, 0x00, SubCmdKeyboardBoot];
+
+    /// <summary>
+    /// Encodes verified SetCamera (cmd 0x22 / 34) payload matching FnKey.exe OutLog & DCHUService.exe.
+    /// </summary>
+    public byte[] EncodeCameraPowerPayload(bool enabled) =>
+        [(byte)(enabled ? 0x01 : 0x00), 0x00, 0x00, 0x00];
 
     public byte[] EncodeKeyboardBrightnessPayload(int level)
     {

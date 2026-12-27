@@ -66,10 +66,12 @@ Confirmed live via `DchuProbe watch` + `status` while toggling CC 3.0:
 ### 2.3 Other Verified Read-Only Queries
 | API & Command | Observed Return on Aspire A715-59G | Notes |
 | :--- | :--- | :--- |
+| `GetDCHU_Data_Integer(0x06)` | `0` (off) / `1` (on) | `GetPowerStateForCamera` — USB webcam hardware power state (live verified) |
+| `GetDCHU_Data_Integer(0x09)` | `0` (off) / `1` (on) | `GetTouchPadState` — EC touchpad state flag |
 | `GetDCHU_Data_Integer(0x10)` | `0x00000893` (`2195`) | Feature capability bitmask (WMI16) |
 | `GetDCHU_Data_Buffer(0x11)` | `status=17`, `[0xD2]=0x46` | Custom ID / model config package (WMI17) |
 | `GetDCHU_Data_Buffer(0x12)` | `status=18`, 44 non-zero bytes | Hardware/power limit feature package (WMI18) |
-| `GetDCHU_Data_Integer(0x46)` | `0x00002100` | System/FnKey flags |
+| `GetDCHU_Data_Integer(0x46)` | `0x00002100` | `GetAP` — **MUST be called on cold boot & S3/Modern Standby resume** so the EC enables ACPI Fn hotkey notify delivery (`OutLog [207]: Fnkey:WMI_Read cmd=70`) |
 | `GetDCHU_Data_Integer(0x60)` | `0x0000021C` | Platform/UV capability flags |
 | `GetDCHU_Data_Integer(0x7A)` | `0x70020053` | Extended capability bitmask (WMI122) |
 
@@ -140,25 +142,34 @@ Confirmed via live `DchuProbe watch` diffs against CC 3.0 clicks:
   - **Recommended (70%–80% Stationary):** `enable = 0x01`, `startPct = 70 (0x46)`, `stopPct = 80 (0x50)`, `app:1[0x2E] = 0x01`
   - **Custom:** `enable = 0x01`, `startPct`, `stopPct`, `app:1[0x2E] = 0x02`
 
+### 3.5 Hardware Camera Power (`DCHUService.exe ExecuteWMI case "34"` & `OutLog`)
+- **Command (`SetCamera`):** `SetDCHU_Data(0x22, [onOff, 0x00, 0x00, 0x00], 4)` (`0x00` = Power Off, `0x01` = Power On)
+- **Live Verification on Aspire A715-59G (non-elevated):** Calling `SetDCHU_Data(0x22, [1, 0, 0, 0], 4)` returned `34`, flipped `GetDCHU_Data_Integer(0x06)` from `0 → 1`, and immediately reconnected `Chicony USB2.0 Camera` (`USB\VID_04F2&PID_B729&MI_00`) from `Unknown → OK`. Matches `FnKey.exe` `OutLog` trace (`Arg001^247` → `WMI_Write cmd=34 SetData=1`; `Arg001^246` → `WMI_Write cmd=34 SetData=0`).
+
 ---
 
-## 4. Verified Hardware Fn Events (`ACPI\CLV0001` via `acpibridge1`)
+## 4. Verified Hardware Fn Events (`OutLog` & `ACPI\CLV0001` via `acpibridge1`)
 
-Captured live on Acer Aspire A715-59G using read-only `DchuProbe events` without UAC elevation:
-- **Device Interface:** `\\?\ACPI#CLV0001#1#{86994c74-ad43-4812-b7e7-0c420b5c5fd7}`
-- **Wait Event IOCTL:** `0x00322404` (`inBuf = 8-byte Win32 manual-reset Event HANDLE`, idempotent to re-arm)
-- **Get Notify Value IOCTL:** `0x00322408` (`inBuf = 4 zero bytes`, `outBuf = 8 bytes`, `uint32` code at offset `0`, mirrored by `GetDCHU_Data_Integer(0x01)`; idle value = `0xFC`)
+Verified via `DCHUService.exe` IL (`DCHU.DoEventWork`), Windows Event Log `OutLog`, and `DchuProbe events` without UAC elevation:
+- **Primary Transport (`OutLog` via `wevtapi.dll` `EvtSubscribe`):** Signed `CCDCHUService` (`DCHUService.exe`) opens `\\?\ACPI#CLV0001#1#{86994c74-ad43-4812-b7e7-0c420b5c5fd7}` once after `Explorer.exe` starts (`dchu^110`) and unconditionally logs every EC notify code to Event Log channel **`OutLog`** as `<Data>Arg001^<decimalCode></Data>`. Subscribing to `OutLog` eliminates the cold-boot race condition where `DCHUService.exe` overwrites another process's `IOCTL_ACPIBIOS_WAIT_EVENT` handle.
+- **Fallback Transport (`ACPI\CLV0001` direct IOCTL, only if `CCDCHUService` is absent/disabled):**
+  - Device Interface: `\\?\ACPI#CLV0001#1#{86994c74-ad43-4812-b7e7-0c420b5c5fd7}`
+  - Wait Event IOCTL: `0x00322404` (`inBuf = 8-byte Win32 manual-reset Event HANDLE`)
+  - Get Notify Value IOCTL: `0x00322408` (`inBuf = 4 zero bytes`, `outBuf = 8 bytes`, `uint32` code at offset `0`, idle = `0x00`)
+- **Cold-Boot Activation Gate:** After a cold boot without `FnKey.exe`, the EC keeps Fn notifications suppressed (`int:0x01 == 0`) until `GetDCHU_Data_Integer(0x46)` (`GetAP`) is called on startup and resume.
 
 | Notify Code | Physical Key | Hardware / OS Action | App Handler in `ProjectCCCAA7P` |
 | :---: | :--- | :--- | :--- |
-| `0x95` | `Fn + Esc` | Event only (previously opened CC 3.0) | Toggle `PopupWindow` |
-| `0xFD` | `Fn + F1` | Hardware/OS toggles Precision Touchpad | UI badge sync + OSD only (no double-toggle) |
-| `0xF6` | `Fn + F10` | Hardware/OS toggles Camera | OSD only (no double-toggle) |
-| `0x8F` | `Fn + 1` | EC toggles Max Fan (`buf:0x0D[0x0E]: 0x02 ↔ 0x10`) | Sync `ActiveFanMode` + OSD |
-| `0x83` | `Fn + /` | Event only | Cycle KB RGB preset color (`0x67/0xF0`) + OSD |
-| `0x9F` | `Fn + *` | Event only | Toggle KB backlight On/Off (remembers last level) + OSD |
-| `0x81` | `Fn + -` | Event only | Step KB brightness down (`4→0`) + OSD |
-| `0x82` | `Fn + +` | Event only | Step KB brightness up (`0→4`) + OSD |
+| `0x95` (`149`) | `Fn + Esc` | Event only (previously opened CC 3.0) | Toggle `PopupWindow` |
+| `0xFC` (`252`) | `Fn + F1` | EC requests Touchpad **ON** (Precision Touchpad needs OS toggle) | Idempotent `ToggleTouchpad()` if currently disabled + OSD |
+| `0xFD` (`253`) | `Fn + F1` | EC requests Touchpad **OFF** (Precision Touchpad needs OS toggle) | Idempotent `ToggleTouchpad()` if currently enabled + OSD |
+| `0xF7` (`247`) | `Fn + F10` | EC requests Camera **ON** | Call `SetDCHU_Data(0x22, [1,0,0,0], 4)` (`SetCamera`) + OSD + UI refresh |
+| `0xF6` (`246`) | `Fn + F10` | EC requests Camera **OFF** | Call `SetDCHU_Data(0x22, [0,0,0,0], 4)` (`SetCamera`) + OSD + UI refresh |
+| `0x8F` (`143`) | `Fn + 1` | EC toggles Max Fan (`buf:0x0D[0x0E]: 0x02 ↔ 0x10`) | Sync `ActiveFanMode` + OSD only (no double-toggle) |
+| `0x83` (`131`) | `Fn + /` | Event only | Cycle KB RGB lighting mode (`Static`/`Breathe`/`Rainbow`/`Ambient`) + OSD |
+| `0x9F` (`159`) | `Fn + *` | Event only | Toggle KB backlight On/Off (remembers last level) + OSD |
+| `0x81` (`129`) | `Fn + -` | Event only | Step KB brightness down (`4→0`) + OSD |
+| `0x82` (`130`) | `Fn + +` | Event only | Step KB brightness up (`0→4`) + OSD |
 
 ---
 

@@ -16,12 +16,16 @@ public sealed class InsydeDchuBackend : IDchuBackend
 
     private readonly object _sync = new();
     private readonly nint _handle;
+    private readonly GetDchuDataIntegerDelegate _getInteger;
     private readonly GetDchuDataBufferDelegate _getBuffer;
     private readonly SetDchuDataDelegate _setData;
     private readonly SetDchuDataExDelegate _setDataEx;
     private readonly ReadAppSettingsDelegate _readAppSettings;
     private readonly WriteAppSettingsDelegate _writeAppSettings;
     private bool _disposed;
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    private delegate int GetDchuDataIntegerDelegate(int command, ref int data);
 
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
     private delegate int GetDchuDataBufferDelegate(int command, ref byte buffer);
@@ -48,6 +52,7 @@ public sealed class InsydeDchuBackend : IDchuBackend
         _handle = handle;
         CommandMap = commandMap;
 
+        _getInteger = BindExport<GetDchuDataIntegerDelegate>("GetDCHU_Data_Integer");
         _getBuffer = BindExport<GetDchuDataBufferDelegate>("GetDCHU_Data_Buffer");
         _setData = BindExport<SetDchuDataDelegate>("SetDCHU_Data");
         _setDataEx = BindExport<SetDchuDataExDelegate>("SetDCHU_DataEx");
@@ -326,6 +331,40 @@ public sealed class InsydeDchuBackend : IDchuBackend
             ThrowIfDisposed();
             _setData(CommandMap.CmdKeyboardLed, colorPayload, colorPayload.Length);
         }
+    }
+
+    /// <summary>
+    /// Calls verified GetAP (cmd 0x46 / 70) so the Clevo EC enables ACPI Fn hotkey notifications after cold boot or resume.
+    /// </summary>
+    public int EnableHotkeyEvents() => ReadInteger(CommandMap.CmdGetAp);
+
+    /// <summary>
+    /// Reads hardware camera USB power state via verified GetPowerStateForCamera (cmd 0x06).
+    /// </summary>
+    public bool? ReadCameraHardwarePower() => ReadInteger(CommandMap.CmdGetCameraPower) != 0;
+
+    /// <summary>
+    /// Powers the hardware USB camera on or off via verified SetCamera (cmd 0x22 / 34).
+    /// </summary>
+    public void SetCameraHardwarePower(bool enabled)
+    {
+        byte[] payload = CommandMap.EncodeCameraPowerPayload(enabled);
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            _setData(CommandMap.CmdSetCameraPower, payload, payload.Length);
+        }
+    }
+
+    private int ReadInteger(int command)
+    {
+        int value = 0;
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            _getInteger(command, ref value);
+        }
+        return value;
     }
 
     private byte[] ReadBuffer(int command)

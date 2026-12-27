@@ -64,4 +64,8 @@ public interface IDchuBackend : IDisposable
     void SetKeyboardColorLive(byte r, byte g, byte b);
     void SetKeyboardSleepTimer(int timeoutSeconds);
     void SetKeyboardBootEnabled(bool enabled);
+
+    int EnableHotkeyEvents();
+    bool? ReadCameraHardwarePower();
+    void SetCameraHardwarePower(bool enabled);
 }

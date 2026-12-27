@@ -136,6 +136,16 @@ public partial class App : System.Windows.Application
         SelectProfile(ActiveProfile, rememberForCurrentPowerSource: false);
         if (DchuBackend is { IsAvailable: true })
         {
+            // Required after cold boot without FnKey.exe so Clevo EC emits ACPI Fn notify events.
+            try
+            {
+                DchuBackend.EnableHotkeyEvents();
+            }
+            catch
+            {
+                // Keep startup resilient if GetAP fails on another chassis.
+            }
+
             if (Config.FanMode != FanMode.Auto)
             {
                 SetFanMode(Config.FanMode, saveConfig: false);
@@ -432,6 +442,35 @@ public partial class App : System.Windows.Application
 
     public void ToggleCamera()
     {
+        if (DchuBackend is { IsAvailable: true })
+        {
+            try
+            {
+                bool currentlyOn = DchuBackend.ReadCameraHardwarePower()
+                    ?? PreferenceManager.ReadCameraState().HardwarePresent;
+                bool nextOn = !currentlyOn;
+                DchuBackend.SetCameraHardwarePower(nextOn);
+                _popup?.RefreshView(nextOn ? "Camera powering on..." : "Camera powered off.");
+
+                // USB webcam PnP connect/disconnect settles in ~500-700 ms.
+                _ = Dispatcher.InvokeAsync(async () =>
+                {
+                    await Task.Delay(700);
+                    CameraState cam = PreferenceManager.ReadCameraState();
+                    string msg = nextOn
+                        ? (cam.PrivacyAllowed ? "Camera enabled." : "Camera on (Windows privacy blocked).")
+                        : "Camera disabled.";
+                    _popup?.RefreshView(msg);
+                });
+                return;
+            }
+            catch (Exception ex)
+            {
+                _popup?.RefreshView($"Camera error: {ex.Message}");
+                return;
+            }
+        }
+
         var (changed, state) = PreferenceManager.ToggleCameraPrivacy();
         if (!state.HardwarePresent)
         {
@@ -440,10 +479,10 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        string msg = changed
+        string fallbackMsg = changed
             ? (state.PrivacyAllowed ? "Camera access allowed." : "Camera access blocked (privacy).")
             : "Failed to toggle camera privacy.";
-        _popup?.RefreshView(msg);
+        _popup?.RefreshView(fallbackMsg);
     }
 
     public void ToggleKeyboardLock(string lockName)
@@ -691,37 +730,69 @@ public partial class App : System.Windows.Application
                 }
                 return;
 
-            case EcHotkeyEvent.TouchpadToggled:
-                // Hardware/OS already toggled Precision Touchpad; only sync UI badge and show OSD.
-                _ = Dispatcher.InvokeAsync(async () =>
-                {
-                    await Task.Delay(180);
-                    var (_, enabled) = PreferenceManager.ReadTouchpadState();
-                    _popup?.RefreshTelemetryOnly();
-                    ShowStatusOsd(
-                        enabled ? "Touchpad On" : "Touchpad Off",
-                        "Hardware Fn+F1",
-                        enabled ? Color.FromRgb(61, 214, 140) : Color.FromRgb(138, 148, 166));
-                });
+            case EcHotkeyEvent.TouchpadOn:
+            case EcHotkeyEvent.TouchpadOff:
+                HandleTouchpadHotkey(desiredEnabled: action == EcHotkeyEvent.TouchpadOn);
                 return;
 
-            case EcHotkeyEvent.CameraToggled:
-                // Hardware Fn+F10 disconnects/reconnects USB webcam; wait briefly for PnP re-enumeration.
-                _ = Dispatcher.InvokeAsync(async () =>
-                {
-                    await Task.Delay(700);
-                    CameraState cam = PreferenceManager.ReadCameraState();
-                    _popup?.RefreshTelemetryOnly();
-                    string title = cam.HardwarePresent
-                        ? (cam.PrivacyAllowed ? "Camera On" : "Camera On (Privacy Off)")
-                        : "Camera Off";
-                    Color dot = cam.IsActive
-                        ? Color.FromRgb(61, 214, 140)
-                        : (cam.HardwarePresent ? Color.FromRgb(245, 166, 35) : Color.FromRgb(138, 148, 166));
-                    ShowStatusOsd(title, "Hardware Fn+F10", dot);
-                });
+            case EcHotkeyEvent.CameraOn:
+            case EcHotkeyEvent.CameraOff:
+                HandleCameraHotkey(desiredOn: action == EcHotkeyEvent.CameraOn);
                 return;
         }
+    }
+
+    private void HandleTouchpadHotkey(bool desiredEnabled)
+    {
+        // Idempotent sync: only send Ctrl+Win+F24 if OS/firmware did not already match the EC state.
+        _ = Dispatcher.InvokeAsync(async () =>
+        {
+            await Task.Delay(80);
+            var (_, enabled) = PreferenceManager.ReadTouchpadState();
+            if (enabled != desiredEnabled)
+            {
+                PreferenceManager.ToggleTouchpad();
+                await Task.Delay(150);
+                (_, enabled) = PreferenceManager.ReadTouchpadState();
+            }
+
+            _popup?.RefreshTelemetryOnly();
+            ShowStatusOsd(
+                enabled ? "Touchpad On" : "Touchpad Off",
+                "Hardware Fn+F1",
+                enabled ? Color.FromRgb(61, 214, 140) : Color.FromRgb(138, 148, 166));
+        });
+    }
+
+    private void HandleCameraHotkey(bool desiredOn)
+    {
+        if (DchuBackend is { IsAvailable: true })
+        {
+            try
+            {
+                DchuBackend.SetCameraHardwarePower(desiredOn);
+            }
+            catch
+            {
+                // Keep OSD and UI refresh resilient on transient EC failure.
+            }
+        }
+
+        CameraState preState = PreferenceManager.ReadCameraState();
+        string title = desiredOn
+            ? (preState.PrivacyAllowed ? "Camera On" : "Camera On (Privacy Off)")
+            : "Camera Off";
+        Color dot = desiredOn
+            ? (preState.PrivacyAllowed ? Color.FromRgb(61, 214, 140) : Color.FromRgb(245, 166, 35))
+            : Color.FromRgb(138, 148, 166);
+        ShowStatusOsd(title, "Hardware Fn+F10", dot);
+
+        // Wait briefly for USB PnP connect/disconnect before refreshing the PREFERENCE tile.
+        _ = Dispatcher.InvokeAsync(async () =>
+        {
+            await Task.Delay(700);
+            _popup?.RefreshTelemetryOnly();
+        });
     }
 
     private void HandleKeyboardBacklightHotkey(EcHotkeyEvent action)
@@ -919,6 +990,14 @@ public partial class App : System.Windows.Application
 
         if (e.Mode == PowerModes.Resume)
         {
+            try
+            {
+                DchuBackend?.EnableHotkeyEvents();
+            }
+            catch
+            {
+                // Best-effort EC hotkey notification re-enable after S3/Modern Standby resume.
+            }
             _acpiEvents?.Rearm();
             _kbLighting?.SetSuspended(false);
             Dispatcher.BeginInvoke(() =>

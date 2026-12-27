@@ -137,6 +137,9 @@ public sealed class FanSafetyGuardTests
         public void SetKeyboardColorLive(byte r, byte g, byte b) { }
         public void SetKeyboardSleepTimer(int timeoutSeconds) { }
         public void SetKeyboardBootEnabled(bool enabled) { }
+        public int EnableHotkeyEvents() => 0x2100;
+        public bool? ReadCameraHardwarePower() => true;
+        public void SetCameraHardwarePower(bool enabled) { }
         public void Dispose() { }
     }
 }

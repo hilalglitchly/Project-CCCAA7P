@@ -50,6 +50,8 @@ public sealed class DeviceCommandMapTests
         Assert.Equal([0x00, 0x7F, 0xC8, 0xF0], _map.EncodeKeyboardColorPayload(r: 0x7F, g: 0x00, b: 0xC8));
         Assert.Equal([0x01, 0x00, 0x00, 0x1E], _map.EncodeKeyboardBootPayload(true));
         Assert.Equal([0x00, 0x00, 0x00, 0x1E], _map.EncodeKeyboardBootPayload(false));
+        Assert.Equal([0x01, 0x00, 0x00, 0x00], _map.EncodeCameraPowerPayload(true));
+        Assert.Equal([0x00, 0x00, 0x00, 0x00], _map.EncodeCameraPowerPayload(false));
 
         Assert.Equal([0x1F, 0x00, 95, 100], _map.EncodeFlexiChargerPayload(FlexiChargerMode.Maximum100));
         Assert.Equal([0x1F, 0x01, 70, 80], _map.EncodeFlexiChargerPayload(FlexiChargerMode.Recommended80));
@@ -127,14 +129,38 @@ public sealed class DeviceCommandMapTests
     public void DecodeHotkeyEvent_MapsAllVerifiedAspireA715_59GAcpiCodes()
     {
         Assert.Equal(EcHotkeyEvent.OpenControlCenter, _map.DecodeHotkeyEvent(0x95));
-        Assert.Equal(EcHotkeyEvent.TouchpadToggled, _map.DecodeHotkeyEvent(0xFD));
-        Assert.Equal(EcHotkeyEvent.CameraToggled, _map.DecodeHotkeyEvent(0xF6));
+        Assert.Equal(EcHotkeyEvent.TouchpadOn, _map.DecodeHotkeyEvent(0xFC));
+        Assert.Equal(EcHotkeyEvent.TouchpadOff, _map.DecodeHotkeyEvent(0xFD));
+        Assert.Equal(EcHotkeyEvent.CameraOn, _map.DecodeHotkeyEvent(0xF7));
+        Assert.Equal(EcHotkeyEvent.CameraOff, _map.DecodeHotkeyEvent(0xF6));
         Assert.Equal(EcHotkeyEvent.FanMaxToggled, _map.DecodeHotkeyEvent(0x8F));
         Assert.Equal(EcHotkeyEvent.KbBacklightCycleColor, _map.DecodeHotkeyEvent(0x83));
         Assert.Equal(EcHotkeyEvent.KbBacklightToggle, _map.DecodeHotkeyEvent(0x9F));
         Assert.Equal(EcHotkeyEvent.KbBacklightDim, _map.DecodeHotkeyEvent(0x81));
         Assert.Equal(EcHotkeyEvent.KbBacklightBrighten, _map.DecodeHotkeyEvent(0x82));
-        Assert.Equal(EcHotkeyEvent.Unknown, _map.DecodeHotkeyEvent(0xFC));
+        Assert.Equal(EcHotkeyEvent.Unknown, _map.DecodeHotkeyEvent(0x00));
+    }
+
+    [Fact]
+    public void TryParseOutLogNotifyCode_ParsesRawAndXmlAndRejectsNoise()
+    {
+        Assert.True(AcpiEventListener.TryParseOutLogNotifyCode("Arg001^252", out uint tpOn));
+        Assert.Equal(0xFCu, tpOn);
+
+        Assert.True(AcpiEventListener.TryParseOutLogNotifyCode(
+            "<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><EventData><Data>Arg001^247</Data></EventData></Event>",
+            out uint camOn));
+        Assert.Equal(0xF7u, camOn);
+
+        Assert.True(AcpiEventListener.TryParseOutLogNotifyCode("<Event><EventData><Data>Arg001^131</Data></EventData></Event>", out uint kbCycle));
+        Assert.Equal(0x83u, kbCycle);
+
+        Assert.False(AcpiEventListener.TryParseOutLogNotifyCode("Arg001^0", out _));
+        Assert.False(AcpiEventListener.TryParseOutLogNotifyCode("Arg001^abc", out _));
+        Assert.False(AcpiEventListener.TryParseOutLogNotifyCode("dchu^110", out _));
+        Assert.False(AcpiEventListener.TryParseOutLogNotifyCode("<Event><EventData><Data>AddFn.exe, close</Data></EventData></Event>", out _));
+        Assert.False(AcpiEventListener.TryParseOutLogNotifyCode(null, out _));
+        Assert.False(AcpiEventListener.TryParseOutLogNotifyCode("", out _));
     }
 
     [Fact]
