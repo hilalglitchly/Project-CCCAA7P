@@ -210,14 +210,14 @@ public sealed class DeviceCommandMapTests
     }
 
     [Fact]
-    public void AcpiEventListener_StartsRearmsAndDisposesCleanlyOnClevoHost()
+    public void AcpiEventListener_DetectsDchuServiceClaimMessage()
     {
-        using AcpiEventListener? listener = AcpiEventListener.TryStart();
-        if (File.Exists(InsydeDchuBackend.DefaultDllPath))
-        {
-            Assert.NotNull(listener);
-            listener!.Rearm();
-        }
+        Assert.True(AcpiEventListener.IsDchuServiceClaimMessage("dchu^110"));
+        Assert.True(AcpiEventListener.IsDchuServiceClaimMessage(
+            "<Event><EventData><Data>dchu^110</Data></EventData></Event>"));
+        Assert.False(AcpiEventListener.IsDchuServiceClaimMessage("dchu^111"));
+        Assert.False(AcpiEventListener.IsDchuServiceClaimMessage("Arg001^252"));
+        Assert.False(AcpiEventListener.IsDchuServiceClaimMessage(null));
     }
 
     [Fact]

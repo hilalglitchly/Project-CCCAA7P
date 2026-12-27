@@ -19,7 +19,7 @@ Follow these rules strictly on every task in this repository.
 - **NEVER** guess or hardcode unverified `SetDCHU_Data` command IDs, byte payloads, or `ACPI\CLV0001` event codes.
 - Every new EC command or ACPI notify event MUST be verified read-only first with `DchuProbe` (`watch`, `events`, `int`, `buf`, `app`) and documented in `docs/dchu-commands.md` before being wired into the app.
 - Keep model-specific command IDs, payload codecs, and ACPI event codes isolated in `DeviceCommandMap.cs` so other Clevo DCHU models can be added cleanly.
-- Call `GetDCHU_Data_Integer(0x46)` (`GetAP`) on startup/resume so the EC emits Fn notify events after cold boot, and prefer `OutLog` (`wevtapi.dll`) over direct `ACPI\CLV0001` whenever `CCDCHUService` is active to avoid racing `DCHUService.exe`.
+- Call `GetDCHU_Data_Integer(0x46)` (`GetAP`) on startup/resume so the EC emits Fn notify events after cold boot, and watch `OutLog` (`dchu^110` / `Arg001^`) alongside direct `ACPI\CLV0001` so `AcpiEventListener` auto-rearms if `DCHUService.exe` starts after us. Never open live `ACPI\CLV0001` from unit tests (doing so overwrites the running tray app's wait handle).
 - Never double-toggle EC-handled `Fn` events (`0x8F` Fan Max — sync/OSD only); handle `0xFC`/`0xFD` (Touchpad ON/OFF) idempotently against current Precision Touchpad state, and `0xF7`/`0xF6` (Camera ON/OFF) via verified `SetDCHU_Data(0x22, ...)` (`SetCamera`).
 
 ## 4. Fan, Keyboard Lock & Battery Safety Rules

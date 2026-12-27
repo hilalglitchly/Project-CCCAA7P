@@ -1,15 +1,13 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
-using Microsoft.Win32;
 
 namespace ClevoCore.Dchu;
 
 /// <summary>
-/// Zero-polling background listener for Clevo hardware Fn notify events.
-/// Prefers subscribing to DCHUService's "OutLog" Windows Event Log channel (wevtapi.dll EvtSubscribe)
-/// when CCDCHUService is running/auto-start so we never race DCHUService.exe over the single
-/// ACPI\CLV0001 wait-event slot at boot or resume. Falls back to direct ACPI\CLV0001 IOCTL otherwise.
+/// Zero-polling background listener for Clevo hardware Fn notify events via the existing
+/// WHQL-signed acpibridge1 driver (ACPI\CLV0001). Also watches DCHUService's "OutLog" channel
+/// (wevtapi.dll EvtSubscribe) on the same wait thread so if DCHUService.exe starts after us at boot
+/// ("dchu^110") and claims the single ACPI\CLV0001 wait slot, we immediately re-arm and never lose events.
 /// Works non-elevated and is Riot Vanguard safe.
 /// </summary>
 public sealed class AcpiEventListener : IDisposable
@@ -28,30 +26,29 @@ public sealed class AcpiEventListener : IDisposable
     private const int EvtSubscribeToFutureEvents = 1;
     private const int EvtRenderEventXml = 1;
     private const int ErrorInsufficientBuffer = 122;
-    private const string DchuServiceKeyPath = @"SYSTEM\CurrentControlSet\Services\CCDCHUService";
 
     private readonly object _sync = new();
     private readonly nint _hDev;
-    private readonly nint _evtSubscription;
-    private readonly nint _signalEvent;
+    private readonly nint _acpiEvent;
     private readonly nint _stopEvent;
-    private readonly byte[]? _handleBytes;
+    private readonly nint _outLogSub;
+    private readonly nint _outLogEvent;
+    private readonly byte[] _handleBytes;
     private readonly Thread _thread;
     private bool _disposed;
 
-    public string TransportName { get; }
     public event Action<uint>? EventReceived;
 
-    private AcpiEventListener(nint hDev, nint evtSubscription, nint signalEvent, nint stopEvent, string transportName)
+    private AcpiEventListener(nint hDev, nint acpiEvent, nint stopEvent, nint outLogSub, nint outLogEvent)
     {
         _hDev = hDev;
-        _evtSubscription = evtSubscription;
-        _signalEvent = signalEvent;
+        _acpiEvent = acpiEvent;
         _stopEvent = stopEvent;
-        TransportName = transportName;
-        _handleBytes = hDev != 0 ? BitConverter.GetBytes(signalEvent.ToInt64()) : null;
+        _outLogSub = outLogSub;
+        _outLogEvent = outLogEvent;
+        _handleBytes = BitConverter.GetBytes(acpiEvent.ToInt64());
 
-        _thread = new Thread(_evtSubscription != 0 ? OutLogListenLoop : DirectAcpiListenLoop)
+        _thread = new Thread(ListenLoop)
         {
             IsBackground = true,
             Name = "AcpiEventListener",
@@ -63,16 +60,58 @@ public sealed class AcpiEventListener : IDisposable
     {
         if (!Environment.Is64BitProcess) return null;
 
-        if (IsDchuServiceExpected())
+        nint hDev = CreateFileW(devicePath, GenericRead | GenericWrite, FileShareReadWrite, 0, OpenExisting, 0, 0);
+        if (hDev == -1)
         {
-            AcpiEventListener? outLogListener = TryStartOutLog(DefaultOutLogChannel);
-            if (outLogListener is not null)
+            hDev = CreateFileW(devicePath, GenericRead, FileShareReadWrite, 0, OpenExisting, 0, 0);
+        }
+        if (hDev == -1) return null;
+
+        nint acpiEvent = CreateEventW(0, manualReset: true, initialState: false, null);
+        nint stopEvent = CreateEventW(0, manualReset: true, initialState: false, null);
+        if (acpiEvent == 0 || stopEvent == 0)
+        {
+            if (acpiEvent != 0) CloseHandle(acpiEvent);
+            if (stopEvent != 0) CloseHandle(stopEvent);
+            CloseHandle(hDev);
+            return null;
+        }
+
+        byte[] handleBytes = BitConverter.GetBytes(acpiEvent.ToInt64());
+        if (!DeviceIoControl(hDev, IoctlWaitEvent, handleBytes, 8, null, 0, out _, 0))
+        {
+            CloseHandle(acpiEvent);
+            CloseHandle(stopEvent);
+            CloseHandle(hDev);
+            return null;
+        }
+
+        // Optional secondary watch on DCHUService's OutLog to detect boot/restart steal ("dchu^110").
+        nint outLogEvent = CreateEventW(0, manualReset: true, initialState: false, null);
+        nint outLogSub = 0;
+        if (outLogEvent != 0)
+        {
+            outLogSub = EvtSubscribe(0, outLogEvent, DefaultOutLogChannel, "*", 0, 0, 0, EvtSubscribeToFutureEvents);
+            if (outLogSub == 0)
             {
-                return outLogListener;
+                CloseHandle(outLogEvent);
+                outLogEvent = 0;
             }
         }
 
-        return TryStartDirectAcpi(devicePath);
+        return new AcpiEventListener(hDev, acpiEvent, stopEvent, outLogSub, outLogEvent);
+    }
+
+    /// <summary>
+    /// Returns true if an OutLog message indicates DCHUService.exe just entered DoEventWork() ("dchu^110")
+    /// and claimed the single ACPI\CLV0001 wait-event slot.
+    /// </summary>
+    public static bool IsDchuServiceClaimMessage(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        ReadOnlySpan<char> span = text.AsSpan().Trim();
+        return span.Equals("dchu^110", StringComparison.Ordinal)
+            || span.Contains("<Data>dchu^110</Data>", StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -112,138 +151,107 @@ public sealed class AcpiEventListener : IDisposable
         return uint.TryParse(span[start..end], out code) && code != 0;
     }
 
-    private static bool IsDchuServiceExpected()
-    {
-        try
-        {
-            if (Process.GetProcessesByName("DCHUService").Length > 0)
-            {
-                return true;
-            }
-        }
-        catch
-        {
-            // Fall through to service StartType registry check.
-        }
-
-        try
-        {
-            using RegistryKey? key = Registry.LocalMachine.OpenSubKey(DchuServiceKeyPath);
-            if (key?.GetValue("Start") is int startType && startType == 2) // SERVICE_AUTO_START
-            {
-                return true;
-            }
-        }
-        catch
-        {
-            // Ignore registry access failures.
-        }
-
-        return false;
-    }
-
-    private static AcpiEventListener? TryStartOutLog(string channel)
-    {
-        nint signalEvent = CreateEventW(0, manualReset: true, initialState: false, null);
-        nint stopEvent = CreateEventW(0, manualReset: true, initialState: false, null);
-        if (signalEvent == 0 || stopEvent == 0)
-        {
-            if (signalEvent != 0) CloseHandle(signalEvent);
-            if (stopEvent != 0) CloseHandle(stopEvent);
-            return null;
-        }
-
-        nint sub = EvtSubscribe(0, signalEvent, channel, "*", 0, 0, 0, EvtSubscribeToFutureEvents);
-        if (sub == 0)
-        {
-            CloseHandle(signalEvent);
-            CloseHandle(stopEvent);
-            return null;
-        }
-
-        return new AcpiEventListener(0, sub, signalEvent, stopEvent, channel);
-    }
-
-    private static AcpiEventListener? TryStartDirectAcpi(string devicePath)
-    {
-        nint hDev = CreateFileW(devicePath, GenericRead | GenericWrite, FileShareReadWrite, 0, OpenExisting, 0, 0);
-        if (hDev == -1)
-        {
-            hDev = CreateFileW(devicePath, GenericRead, FileShareReadWrite, 0, OpenExisting, 0, 0);
-        }
-        if (hDev == -1) return null;
-
-        nint acpiEvent = CreateEventW(0, manualReset: true, initialState: false, null);
-        nint stopEvent = CreateEventW(0, manualReset: true, initialState: false, null);
-        if (acpiEvent == 0 || stopEvent == 0)
-        {
-            if (acpiEvent != 0) CloseHandle(acpiEvent);
-            if (stopEvent != 0) CloseHandle(stopEvent);
-            CloseHandle(hDev);
-            return null;
-        }
-
-        byte[] handleBytes = BitConverter.GetBytes(acpiEvent.ToInt64());
-        if (!DeviceIoControl(hDev, IoctlWaitEvent, handleBytes, 8, null, 0, out _, 0))
-        {
-            CloseHandle(acpiEvent);
-            CloseHandle(stopEvent);
-            CloseHandle(hDev);
-            return null;
-        }
-
-        return new AcpiEventListener(hDev, 0, acpiEvent, stopEvent, @"ACPI\CLV0001");
-    }
-
     /// <summary>
-    /// Re-registers the Win32 event handle with acpibridge1 when running in direct ACPI fallback mode.
-    /// In OutLog mode the Event Log subscription survives sleep/resume automatically.
+    /// Re-registers the Win32 event handle with acpibridge1 (e.g., after S3/Modern Standby resume
+    /// or after DCHUService.exe starts and logs "dchu^110").
     /// </summary>
     public void Rearm()
     {
         lock (_sync)
         {
-            if (_disposed || _hDev == 0 || _handleBytes is null) return;
+            if (_disposed) return;
             DeviceIoControl(_hDev, IoctlWaitEvent, _handleBytes, 8, null, 0, out _, 0);
         }
     }
 
-    private void OutLogListenLoop()
+    private void ListenLoop()
     {
-        nint[] handles = [_stopEvent, _signalEvent];
-        nint[] batch = new nint[16];
+        nint[] handles = _outLogEvent != 0
+            ? [_stopEvent, _acpiEvent, _outLogEvent]
+            : [_stopEvent, _acpiEvent];
+
+        byte[] zeroIn = new byte[4];
+        byte[] outBuf = new byte[8];
+        nint[] evtBatch = new nint[16];
         byte[] xmlBuf = new byte[4096];
 
         while (!_disposed)
         {
-            uint wait = WaitForMultipleObjects(2, handles, bWaitAll: false, WaitInfinite);
-            if (wait != WaitObject0 + 1)
+            uint wait = WaitForMultipleObjects((uint)handles.Length, handles, bWaitAll: false, WaitInfinite);
+            if (wait == WaitObject0 + 1)
             {
+                HandleDirectAcpiSignal(zeroIn, outBuf);
+            }
+            else if (_outLogEvent != 0 && wait == WaitObject0 + 2)
+            {
+                HandleOutLogSignal(evtBatch, ref xmlBuf);
+            }
+            else
+            {
+                // Index 0 is _stopEvent; any wait failure also exits cleanly.
                 break;
             }
+        }
+    }
 
-            // Reset before draining EvtNext so concurrent arrivals re-signal instead of losing a wakeup.
-            ResetEvent(_signalEvent);
-
-            while (!_disposed && EvtNext(_evtSubscription, batch.Length, batch, timeout: 0, flags: 0, out int count) && count > 0)
+    private void HandleDirectAcpiSignal(byte[] zeroIn, byte[] outBuf)
+    {
+        uint code = 0;
+        bool gotCode;
+        lock (_sync)
+        {
+            if (_disposed) return;
+            ResetEvent(_acpiEvent);
+            gotCode = DeviceIoControl(_hDev, IoctlGetNotifyValue, zeroIn, 4, outBuf, 8, out uint ret, 0) && ret >= 4;
+            if (gotCode)
             {
-                for (int i = 0; i < count; i++)
+                code = BitConverter.ToUInt32(outBuf, 0);
+            }
+            // Re-arm immediately so rapid Fn keypresses (e.g., Fn + +) are never missed.
+            DeviceIoControl(_hDev, IoctlWaitEvent, _handleBytes, 8, null, 0, out _, 0);
+        }
+
+        if (gotCode && code != 0)
+        {
+            DispatchNotify(code);
+        }
+    }
+
+    private void HandleOutLogSignal(nint[] batch, ref byte[] xmlBuf)
+    {
+        ResetEvent(_outLogEvent);
+        bool shouldRearm = false;
+
+        while (!_disposed && EvtNext(_outLogSub, batch.Length, batch, timeout: 0, flags: 0, out int count) && count > 0)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                nint hEvent = batch[i];
+                try
                 {
-                    nint hEvent = batch[i];
-                    try
+                    string? xml = RenderEventXml(hEvent, ref xmlBuf);
+                    if (IsDchuServiceClaimMessage(xml))
                     {
-                        string? xml = RenderEventXml(hEvent, ref xmlBuf);
-                        if (TryParseOutLogNotifyCode(xml, out uint code))
-                        {
-                            DispatchNotify(code);
-                        }
+                        shouldRearm = true;
                     }
-                    finally
+                    else if (TryParseOutLogNotifyCode(xml, out uint code))
                     {
-                        EvtClose(hEvent);
+                        shouldRearm = true;
+                        DispatchNotify(code);
                     }
                 }
+                finally
+                {
+                    EvtClose(hEvent);
+                }
             }
+        }
+
+        if (shouldRearm && !_disposed)
+        {
+            // Give DCHUService.DoEventWork() ~300ms to finish its own initial IOCTL_ACPIBIOS_WAIT_EVENT, then reclaim.
+            Thread.Sleep(300);
+            Rearm();
         }
     }
 
@@ -264,42 +272,6 @@ public sealed class AcpiEventListener : IDisposable
 
         int byteLen = used >= 2 && buffer[used - 1] == 0 && buffer[used - 2] == 0 ? used - 2 : used;
         return byteLen > 0 ? Encoding.Unicode.GetString(buffer, 0, byteLen) : null;
-    }
-
-    private void DirectAcpiListenLoop()
-    {
-        nint[] handles = [_stopEvent, _signalEvent];
-        byte[] zeroIn = new byte[4];
-        byte[] outBuf = new byte[8];
-
-        while (!_disposed)
-        {
-            uint wait = WaitForMultipleObjects(2, handles, bWaitAll: false, WaitInfinite);
-            if (wait != WaitObject0 + 1)
-            {
-                break;
-            }
-
-            uint code = 0;
-            bool gotCode;
-            lock (_sync)
-            {
-                if (_disposed) break;
-                ResetEvent(_signalEvent);
-                gotCode = DeviceIoControl(_hDev, IoctlGetNotifyValue, zeroIn, 4, outBuf, 8, out uint ret, 0) && ret >= 4;
-                if (gotCode)
-                {
-                    code = BitConverter.ToUInt32(outBuf, 0);
-                }
-                // Re-arm immediately so rapid Fn keypresses (e.g., Fn + +) are never missed.
-                DeviceIoControl(_hDev, IoctlWaitEvent, _handleBytes, 8, null, 0, out _, 0);
-            }
-
-            if (gotCode && code != 0)
-            {
-                DispatchNotify(code);
-            }
-        }
     }
 
     private void DispatchNotify(uint code)
@@ -324,10 +296,11 @@ public sealed class AcpiEventListener : IDisposable
         }
 
         _thread.Join(500);
-        if (_evtSubscription != 0) EvtClose(_evtSubscription);
-        CloseHandle(_signalEvent);
+        if (_outLogSub != 0) EvtClose(_outLogSub);
+        if (_outLogEvent != 0) CloseHandle(_outLogEvent);
+        CloseHandle(_acpiEvent);
         CloseHandle(_stopEvent);
-        if (_hDev != 0) CloseHandle(_hDev);
+        CloseHandle(_hDev);
     }
 
     [DllImport("wevtapi.dll", CharSet = CharSet.Unicode, SetLastError = true)]
