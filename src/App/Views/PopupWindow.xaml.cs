@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -64,6 +67,7 @@ public partial class PopupWindow : Window
     private bool _isBinding = true;
     private bool _autoStartEnabled;
     private bool _isRecordingHotkey;
+    private string? _pendingUpdateUrl;
     private long _lastDeactivatedTick;
 
     private int _kbLevel = 1;
@@ -108,6 +112,7 @@ public partial class PopupWindow : Window
         KbSpectrumPicker.ColorPreviewChanged += OnKbSpectrumPreview;
         KbSpectrumPicker.ColorCommitted += OnKbSpectrumCommitted;
         ApplyTheme(app.EffectiveTheme);
+        VersionText.Text = $"v{GetAppVersion().ToString(3)}";
         _isBinding = false;
     }
 
@@ -1000,6 +1005,71 @@ public partial class PopupWindow : Window
     }
 
     private void Quit_Click(object sender, RoutedEventArgs e) => _app.ShutdownApp();
+
+    private void OpenConfigFolder_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            string? dir = Path.GetDirectoryName(AppConfig.DefaultConfigPath);
+            if (string.IsNullOrEmpty(dir)) return;
+            Directory.CreateDirectory(dir);
+            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
+        }
+        catch
+        {
+            StatusText.Text = "Could not open config folder";
+            StatusText.Visibility = Visibility.Visible;
+        }
+    }
+
+    private async void CheckUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        BtnCheckUpdate.IsEnabled = false;
+        BtnUpdateLink.Visibility = Visibility.Collapsed;
+        _pendingUpdateUrl = null;
+        Version current = GetAppVersion();
+        VersionText.Text = $"v{current.ToString(3)} · checking…";
+
+        try
+        {
+            UpdateCheckResult res = await UpdateChecker.CheckLatestAsync(current);
+            if (!res.Succeeded)
+            {
+                VersionText.Text = $"v{current.ToString(3)} · {res.ErrorMessage ?? "failed"}";
+            }
+            else if (res.UpdateAvailable)
+            {
+                VersionText.Text = $"v{current.ToString(3)}";
+                _pendingUpdateUrl = res.ReleaseUrl;
+                BtnUpdateLink.Content = $"{res.LatestTag} ↗";
+                BtnUpdateLink.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                VersionText.Text = $"v{current.ToString(3)} · up to date";
+            }
+        }
+        finally
+        {
+            BtnCheckUpdate.IsEnabled = true;
+        }
+    }
+
+    private void OpenUpdateUrl_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(_pendingUpdateUrl)) return;
+        try
+        {
+            Process.Start(new ProcessStartInfo(_pendingUpdateUrl) { UseShellExecute = true });
+        }
+        catch
+        {
+            // Ignore shell launch errors.
+        }
+    }
+
+    private static Version GetAppVersion() =>
+        Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 3, 0);
 
     private void Window_Deactivated(object? sender, EventArgs e)
     {

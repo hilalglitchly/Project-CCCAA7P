@@ -797,6 +797,65 @@
                                        TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
+
+                    <!-- Minimal Settings Footer: Version + Config Folder + Manual Update Check -->
+                    <Grid Margin="2,9,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock x:Name="VersionText"
+                                       Text="v1.3.0"
+                                       Foreground="{DynamicResource TextMuted}"
+                                       FontSize="10.5"
+                                       Typography.NumeralAlignment="Tabular"
+                                       VerticalAlignment="Center" />
+                            <Button x:Name="BtnUpdateLink"
+                                    Content=""
+                                    Style="{StaticResource GhostButtonStyle}"
+                                    Foreground="{DynamicResource AccentBlue}"
+                                    Padding="6,2"
+                                    FontSize="10.5"
+                                    Margin="4,0,0,0"
+                                    Visibility="Collapsed"
+                                    ToolTip="Open release page"
+                                    Click="OpenUpdateUrl_Click" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="BtnOpenConfigFolder"
+                                    Style="{StaticResource GhostButtonStyle}"
+                                    Padding="6"
+                                    Margin="0,0,4,0"
+                                    ToolTip="Open config folder"
+                                    AutomationProperties.Name="Open config folder"
+                                    Click="OpenConfigFolder_Click">
+                                <Path Data="M 1.5 3 H 5.2 L 6.6 4.6 H 11.5 V 10.8 H 1.5 Z"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeThickness="1.35"
+                                      StrokeLineJoin="Round"
+                                      Width="13"
+                                      Height="13" />
+                            </Button>
+                            <Button x:Name="BtnCheckUpdate"
+                                    Style="{StaticResource GhostButtonStyle}"
+                                    Padding="6"
+                                    ToolTip="Check for updates"
+                                    AutomationProperties.Name="Check for updates"
+                                    Click="CheckUpdate_Click">
+                                <Path Data="M 10.8 5.2 A 4.8 4.8 0 1 0 11 8.2 M 10.8 2 V 5.2 H 7.6"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeThickness="1.35"
+                                      StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round"
+                                      StrokeLineJoin="Round"
+                                      Width="13"
+                                      Height="13" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
                 </StackPanel>
             </StackPanel>
         </Border>

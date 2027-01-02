@@ -1,4 +1,5 @@
 using ClevoCore.Models;
+using ClevoCore.Windows;
 using Xunit;
 
 namespace ClevoCore.Tests;
@@ -155,5 +156,29 @@ public sealed class AppConfigTests
         Assert.Equal(AppTheme.Light, AppConfig.ResolveEffectiveTheme(AppTheme.Light, windowsAppsUseLightTheme: false));
         Assert.Equal(AppTheme.Light, AppConfig.ResolveEffectiveTheme(AppTheme.System, windowsAppsUseLightTheme: true));
         Assert.Equal(AppTheme.Dark, AppConfig.ResolveEffectiveTheme(AppTheme.System, windowsAppsUseLightTheme: false));
+    }
+
+    [Fact]
+    public void UpdateChecker_ParsesReleasesAndValidatesOfficialUrl()
+    {
+        var cur = new Version(1, 3, 0);
+
+        var newer = UpdateChecker.ParseLatestRelease(
+            """{"tag_name":"v1.4.0","html_url":"https://github.com/hilalglitchly/Project-CCCAA7P/releases/tag/v1.4.0"}""",
+            cur);
+        Assert.True(newer.Succeeded);
+        Assert.True(newer.UpdateAvailable);
+        Assert.Equal("v1.4.0", newer.LatestTag);
+        Assert.Equal("https://github.com/hilalglitchly/Project-CCCAA7P/releases/tag/v1.4.0", newer.ReleaseUrl);
+
+        var same = UpdateChecker.ParseLatestRelease(
+            """{"tag_name":"v1.3.0","html_url":"https://evil.example/fake"}""",
+            cur);
+        Assert.True(same.Succeeded);
+        Assert.False(same.UpdateAvailable);
+        Assert.Equal("https://github.com/hilalglitchly/Project-CCCAA7P/releases", same.ReleaseUrl);
+
+        var bad = UpdateChecker.ParseLatestRelease("{not json", cur);
+        Assert.False(bad.Succeeded);
     }
 }
