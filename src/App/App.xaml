@@ -77,6 +77,36 @@
             </Setter>
         </Style>
 
+        <!-- Implicit Theme-Aware ToolTip (Matches Dark Obsidian & Light Slate Palette) -->
+        <Style TargetType="ToolTip">
+            <Setter Property="HasDropShadow" Value="False" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="9,5" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Placement" Value="Top" />
+            <Setter Property="VerticalOffset" Value="-6" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToolTip">
+                        <Border Margin="8,6,8,10"
+                                Background="{DynamicResource BgSurface}"
+                                BorderBrush="{DynamicResource BorderStrong}"
+                                BorderThickness="1"
+                                CornerRadius="7"
+                                Padding="{TemplateBinding Padding}"
+                                Effect="{DynamicResource WindowShadow}"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- Section Header Text -->
         <Style x:Key="SectionLabelStyle" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
@@ -104,6 +134,8 @@
             <Setter Property="FontSize" Value="11" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="ToolTipService.InitialShowDelay" Value="300" />
+            <Setter Property="ToolTipService.BetweenShowDelay" Value="100" />
             <Setter Property="FocusVisualStyle" Value="{StaticResource CleanFocusVisual}" />
             <Setter Property="SnapsToDevicePixels" Value="True" />
             <Setter Property="Template">
@@ -205,6 +237,8 @@
             <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
             <Setter Property="Padding" Value="6,8" />
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="ToolTipService.InitialShowDelay" Value="300" />
+            <Setter Property="ToolTipService.BetweenShowDelay" Value="100" />
             <Setter Property="FocusVisualStyle" Value="{StaticResource CleanFocusVisual}" />
             <Setter Property="SnapsToDevicePixels" Value="True" />
             <Setter Property="Template">
@@ -262,6 +296,8 @@
             <Setter Property="FontSize" Value="10.5" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="ToolTipService.InitialShowDelay" Value="300" />
+            <Setter Property="ToolTipService.BetweenShowDelay" Value="100" />
             <Setter Property="FocusVisualStyle" Value="{StaticResource CleanFocusVisual}" />
             <Setter Property="SnapsToDevicePixels" Value="True" />
             <Setter Property="Template">
@@ -317,6 +353,8 @@
             <Setter Property="FontSize" Value="11.5" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="ToolTipService.InitialShowDelay" Value="300" />
+            <Setter Property="ToolTipService.BetweenShowDelay" Value="100" />
             <Setter Property="FocusVisualStyle" Value="{StaticResource CleanFocusVisual}" />
             <Setter Property="SnapsToDevicePixels" Value="True" />
             <Setter Property="Template">
@@ -355,6 +393,8 @@
             <Setter Property="FontSize" Value="11.5" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="ToolTipService.InitialShowDelay" Value="300" />
+            <Setter Property="ToolTipService.BetweenShowDelay" Value="100" />
             <Setter Property="FocusVisualStyle" Value="{StaticResource CleanFocusVisual}" />
             <Setter Property="SnapsToDevicePixels" Value="True" />
             <Setter Property="Template">
@@ -401,6 +441,8 @@
             <Setter Property="FontSize" Value="11" />
             <Setter Property="FontWeight" Value="Medium" />
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="ToolTipService.InitialShowDelay" Value="300" />
+            <Setter Property="ToolTipService.BetweenShowDelay" Value="100" />
             <Setter Property="FocusVisualStyle" Value="{StaticResource CleanFocusVisual}" />
             <Setter Property="SnapsToDevicePixels" Value="True" />
             <Setter Property="Template">
@@ -435,6 +477,8 @@
             <Setter Property="Height" Value="19" />
             <Setter Property="Margin" Value="1.5" />
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="ToolTipService.InitialShowDelay" Value="300" />
+            <Setter Property="ToolTipService.BetweenShowDelay" Value="100" />
             <Setter Property="FocusVisualStyle" Value="{StaticResource CleanFocusVisual}" />
             <Setter Property="SnapsToDevicePixels" Value="True" />
             <Setter Property="Template">
@@ -700,6 +744,8 @@
             <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
             <Setter Property="FontSize" Value="11.5" />
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="ToolTipService.InitialShowDelay" Value="300" />
+            <Setter Property="ToolTipService.BetweenShowDelay" Value="100" />
             <Setter Property="FocusVisualStyle" Value="{StaticResource CleanFocusVisual}" />
             <Setter Property="SnapsToDevicePixels" Value="True" />
             <Setter Property="Template">

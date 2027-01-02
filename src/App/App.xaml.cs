@@ -116,6 +116,7 @@ public partial class App : System.Windows.Application
         _telemetryTimer.Tick += (_, _) => PollTelemetryAndGuard();
 
         _tray = new TrayIconService();
+        _tray.SetTheme(Config.Theme);
         _tray.SetFanMenuEnabled(DchuBackend is { IsAvailable: true });
         _tray.TogglePopupRequested += TogglePopup;
         _tray.ProfileSelected += id => SelectProfile(id, rememberForCurrentPowerSource: true, showOsd: Config.ShowOsd);
@@ -284,6 +285,7 @@ public partial class App : System.Windows.Application
         Config.Theme = theme;
         TrySaveConfig();
         ApplyTheme(theme);
+        _tray?.SetTheme(theme);
         _popup?.ApplyTheme(theme);
         _popup?.RefreshView("");
     }
