@@ -39,7 +39,7 @@ public partial class PopupWindow : Window
     private static readonly Brush LightCpuBarBrush = Freeze(new SolidColorBrush(Color.FromRgb(37, 99, 235)));
     private static readonly CubicEase EaseOut = Freeze(new CubicEase { EasingMode = EasingMode.EaseOut });
 
-    private bool IsDarkTheme => _app.Config.Theme != AppTheme.Light;
+    private bool IsDarkTheme => _app.EffectiveTheme != AppTheme.Light;
     private Color CpuAccentColor => IsDarkTheme ? DarkCpuAccent : LightCpuAccent;
     private Color GpuAccentColor => IsDarkTheme ? DarkGpuAccent : LightGpuAccent;
     private Brush TempNormalBrush => IsDarkTheme ? DarkTempNormalBrush : LightTempNormalBrush;
@@ -107,7 +107,7 @@ public partial class PopupWindow : Window
         FanCurveChart.CurveChanged += OnFanCurveChartChanged;
         KbSpectrumPicker.ColorPreviewChanged += OnKbSpectrumPreview;
         KbSpectrumPicker.ColorCommitted += OnKbSpectrumCommitted;
-        ApplyTheme(app.Config.Theme);
+        ApplyTheme(app.EffectiveTheme);
         _isBinding = false;
     }
 
@@ -218,6 +218,7 @@ public partial class PopupWindow : Window
             // Drawer: Settings & Custom Hotkey
             BtnThemeDark.Tag = config.Theme == AppTheme.Dark ? "Active" : null;
             BtnThemeLight.Tag = config.Theme == AppTheme.Light ? "Active" : null;
+            BtnThemeAuto.Tag = config.Theme == AppTheme.System ? "Active" : null;
             AutoSwitchCheckBox.IsChecked = config.AutoSwitchAcDc;
             AcDcSummaryText.Text = $"{ShortName(config.LastAcProfile)} / {ShortName(config.LastDcProfile)}";
             ShowOsdCheckBox.IsChecked = config.ShowOsd;
@@ -930,7 +931,12 @@ public partial class PopupWindow : Window
     private void Theme_Click(object sender, RoutedEventArgs e)
     {
         if (_isBinding) return;
-        _app.SetTheme(ReferenceEquals(sender, BtnThemeLight) ? AppTheme.Light : AppTheme.Dark);
+        AppTheme selected = ReferenceEquals(sender, BtnThemeLight)
+            ? AppTheme.Light
+            : ReferenceEquals(sender, BtnThemeAuto)
+                ? AppTheme.System
+                : AppTheme.Dark;
+        _app.SetTheme(selected);
     }
 
     private void AutoSwitchCheckBox_Changed(object sender, RoutedEventArgs e)

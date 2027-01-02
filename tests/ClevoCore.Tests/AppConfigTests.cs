@@ -147,4 +147,13 @@ public sealed class AppConfigTests
         Assert.Null(AppConfig.ComputeBatteryBacklightTransition(
             BatteryBacklightBehavior.Keep, isOnAc: false, currentEnabled: true, currentLevel: 4, ref saved));
     }
+
+    [Fact]
+    public void ResolveEffectiveTheme_FollowsWindowsOnlyWhenSetToSystem()
+    {
+        Assert.Equal(AppTheme.Dark, AppConfig.ResolveEffectiveTheme(AppTheme.Dark, windowsAppsUseLightTheme: true));
+        Assert.Equal(AppTheme.Light, AppConfig.ResolveEffectiveTheme(AppTheme.Light, windowsAppsUseLightTheme: false));
+        Assert.Equal(AppTheme.Light, AppConfig.ResolveEffectiveTheme(AppTheme.System, windowsAppsUseLightTheme: true));
+        Assert.Equal(AppTheme.Dark, AppConfig.ResolveEffectiveTheme(AppTheme.System, windowsAppsUseLightTheme: false));
+    }
 }

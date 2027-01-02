@@ -46,6 +46,7 @@ public partial class App : System.Windows.Application
     public string? DchuInitError { get; private set; }
 
     public PowerProfileId ActiveProfile { get; private set; } = PowerProfileId.Quiet;
+    public AppTheme EffectiveTheme { get; private set; } = AppTheme.Dark;
     public FanMode ActiveFanMode { get; private set; } = FanMode.Auto;
     public int ActiveFanOffsetPercent { get; private set; }
     public int LastRefreshRateHz { get; private set; } = 144;
@@ -104,6 +105,7 @@ public partial class App : System.Windows.Application
         SystemEvents.SessionEnding += OnSessionEnding;
         SystemEvents.PowerModeChanged += OnSystemPowerModeChanged;
         SystemEvents.SessionSwitch += OnSessionSwitch;
+        SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
 
         Config = AppConfig.Load();
         ApplyTheme(Config.Theme);
@@ -117,7 +119,7 @@ public partial class App : System.Windows.Application
         _telemetryTimer.Tick += (_, _) => PollTelemetryAndGuard();
 
         _tray = new TrayIconService();
-        _tray.SetTheme(Config.Theme);
+        _tray.SetTheme(EffectiveTheme);
         _tray.SetFanMenuEnabled(DchuBackend is { IsAvailable: true });
         _tray.TogglePopupRequested += TogglePopup;
         _tray.ProfileSelected += id => SelectProfile(id, rememberForCurrentPowerSource: true, showOsd: Config.ShowOsd);
@@ -286,14 +288,33 @@ public partial class App : System.Windows.Application
         Config.Theme = theme;
         TrySaveConfig();
         ApplyTheme(theme);
-        _tray?.SetTheme(theme);
-        _popup?.ApplyTheme(theme);
+        _tray?.SetTheme(EffectiveTheme);
+        _popup?.ApplyTheme(EffectiveTheme);
         _popup?.RefreshView("");
+    }
+
+    public static bool ReadWindowsAppsUseLightTheme()
+    {
+        try
+        {
+            using RegistryKey? key = Registry.CurrentUser.OpenSubKey(
+                @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            if (key?.GetValue("AppsUseLightTheme") is int value)
+            {
+                return value != 0;
+            }
+        }
+        catch
+        {
+            // Default to dark theme if registry key is unavailable.
+        }
+        return false;
     }
 
     public void ApplyTheme(AppTheme theme)
     {
-        bool light = theme == AppTheme.Light;
+        EffectiveTheme = AppConfig.ResolveEffectiveTheme(theme, ReadWindowsAppsUseLightTheme());
+        bool light = EffectiveTheme == AppTheme.Light;
 
         SetBrush("BgRoot", light ? 0xF8 : 0x0E, light ? 0xFA : 0x11, light ? 0xFC : 0x16);
         SetBrush("BgDrawer", light ? 0xF1 : 0x11, light ? 0xF5 : 0x15, light ? 0xF9 : 0x1C);
@@ -1156,6 +1177,21 @@ public partial class App : System.Windows.Application
         }
     }
 
+    private void OnUserPreferenceChanged(object? sender, UserPreferenceChangedEventArgs e)
+    {
+        if (Config.Theme != AppTheme.System || e.Category != UserPreferenceCategory.General) return;
+        AppTheme next = AppConfig.ResolveEffectiveTheme(AppTheme.System, ReadWindowsAppsUseLightTheme());
+        if (next == EffectiveTheme) return;
+
+        Dispatcher.BeginInvoke(() =>
+        {
+            ApplyTheme(AppTheme.System);
+            _tray?.SetTheme(EffectiveTheme);
+            _popup?.ApplyTheme(EffectiveTheme);
+            _popup?.RefreshView("");
+        });
+    }
+
     private void OnSessionEnding(object? sender, SessionEndingEventArgs e)
     {
         FanSafetyGuard.TryRevertToAuto(DchuBackend);
@@ -1201,6 +1237,7 @@ public partial class App : System.Windows.Application
     protected override void OnExit(ExitEventArgs e)
     {
         _telemetryTimer?.Stop();
+        SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         SystemEvents.SessionSwitch -= OnSessionSwitch;
         SystemEvents.PowerModeChanged -= OnSystemPowerModeChanged;
         SystemEvents.SessionEnding -= OnSessionEnding;

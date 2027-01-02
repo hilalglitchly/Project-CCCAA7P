@@ -32,6 +32,7 @@ public enum AppTheme
 {
     Dark = 0,
     Light = 1,
+    System = 2,
 }
 
 public enum BatteryBacklightBehavior
@@ -300,6 +301,11 @@ public sealed class AppConfig
         PowerProfileId.Performance => PowerProfileId.PowerSaving,
         _ => PowerProfileId.Quiet,
     };
+
+    public static AppTheme ResolveEffectiveTheme(AppTheme configured, bool windowsAppsUseLightTheme) =>
+        configured == AppTheme.System
+            ? (windowsAppsUseLightTheme ? AppTheme.Light : AppTheme.Dark)
+            : configured;
 
     public static KeyboardLightingMode GetNextKeyboardMode(KeyboardLightingMode current) => current switch
     {
