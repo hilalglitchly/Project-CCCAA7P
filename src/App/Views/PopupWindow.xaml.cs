@@ -1,8 +1,10 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using ClevoCore.Dchu;
 using ClevoCore.Models;
 using ClevoCore.Safety;
@@ -19,13 +21,16 @@ public partial class PopupWindow : Window
     private enum DrawerTab { None, Fans, Power, Keyboard, Settings }
 
     private static readonly Color CpuAccentColor = Color.FromRgb(76, 154, 255);
-    private static readonly Color GpuAccentColor = Color.FromRgb(61, 214, 140);
-    private static readonly Brush TempNormalBrush = new SolidColorBrush(Color.FromRgb(242, 245, 250));
-    private static readonly Brush TempWarmBrush = new SolidColorBrush(Color.FromRgb(245, 166, 35));
-    private static readonly Brush TempHotBrush = new SolidColorBrush(Color.FromRgb(255, 92, 92));
-    private static readonly Brush SleepBrush = new SolidColorBrush(Color.FromRgb(111, 122, 140));
-    private static readonly Brush EcOkBrush = new SolidColorBrush(Color.FromRgb(61, 214, 140));
-    private static readonly Brush EcOfflineBrush = new SolidColorBrush(Color.FromRgb(111, 122, 140));
+    private static readonly Color GpuAccentColor = Color.FromRgb(52, 211, 153);
+    private static readonly Brush TempNormalBrush = Freeze(new SolidColorBrush(Color.FromRgb(241, 245, 249)));
+    private static readonly Brush TempWarmBrush = Freeze(new SolidColorBrush(Color.FromRgb(245, 158, 11)));
+    private static readonly Brush TempHotBrush = Freeze(new SolidColorBrush(Color.FromRgb(248, 113, 113)));
+    private static readonly Brush SleepBrush = Freeze(new SolidColorBrush(Color.FromRgb(125, 139, 159)));
+    private static readonly Brush EcOkBrush = Freeze(new SolidColorBrush(Color.FromRgb(52, 211, 153)));
+    private static readonly Brush EcOfflineBrush = Freeze(new SolidColorBrush(Color.FromRgb(125, 139, 159)));
+    private static readonly Brush CpuBarBrush = Freeze(new SolidColorBrush(Color.FromRgb(76, 154, 255)));
+    private static readonly Brush GpuBarBrush = Freeze(new SolidColorBrush(Color.FromRgb(52, 211, 153)));
+    private static readonly CubicEase EaseOut = Freeze(new CubicEase { EasingMode = EasingMode.EaseOut });
 
     private readonly App _app;
     private readonly Dictionary<PowerProfileId, (Button Tile, TextBlock Meta)> _tiles;
@@ -95,7 +100,8 @@ public partial class PopupWindow : Window
         _draftGpuCurve = FanSafetyGuard.SanitizeCurve(_app.Config.CustomGpuCurve);
         RefreshView();
 
-        if (!IsVisible)
+        bool wasVisible = IsVisible;
+        if (!wasVisible)
         {
             Opacity = 0;
             Show();
@@ -103,7 +109,10 @@ public partial class PopupWindow : Window
         }
 
         PositionNearTray();
-        Opacity = 1;
+        if (!wasVisible)
+        {
+            AnimateFadeIn(this, 130);
+        }
         Activate();
     }
 
@@ -111,8 +120,9 @@ public partial class PopupWindow : Window
     {
         UpdateLayout();
         Rect workArea = SystemParameters.WorkArea;
-        Left = Math.Max(workArea.Left + 8, workArea.Right - ActualWidth - 8);
-        Top = Math.Max(workArea.Top + 8, workArea.Bottom - ActualHeight - 8);
+        // Compensate for the 14px/16px drop-shadow margin so the visible shell anchors cleanly near the taskbar.
+        Left = Math.Max(workArea.Left - 4, workArea.Right - ActualWidth + 4);
+        Top = Math.Max(workArea.Top - 4, workArea.Bottom - ActualHeight + 6);
     }
 
     public void RefreshView(string? statusMessage = null)
@@ -141,7 +151,7 @@ public partial class PopupWindow : Window
 
             foreach (var (id, (tile, meta)) in _tiles)
             {
-                tile.Tag = id == activeId ? "Active" : null;
+                tile.Tag = id == activeId ? GetActiveProfileTag(id) : null;
                 ProfileSettings s = config.GetProfile(id);
                 meta.Text = $"{ShortBoost(s.BoostMode)} • {s.MaxCpuPercent}% • {s.RefreshRateHz}Hz";
             }
@@ -236,7 +246,7 @@ public partial class PopupWindow : Window
             FanStatusBadgeText.Foreground = _app.ActiveFanMode switch
             {
                 FanMode.Max => TempHotBrush,
-                FanMode.Custom => SleepBrush,
+                FanMode.Custom => EcOkBrush,
                 _ => TempWarmBrush,
             };
         }
@@ -307,26 +317,30 @@ public partial class PopupWindow : Window
 
         CpuTempText.Text = $"{ec.CpuTempC}°C";
         CpuTempText.Foreground = GetTempBrush(ec.CpuTempC);
-        CpuFanText.Text = $"Fan {ec.CpuFanRpm} RPM ({ec.CpuFanDutyPercent}%)";
+        CpuFanText.Text = $"Fan {ec.CpuFanRpm} RPM • {ec.CpuFanDutyPercent}%";
+        UpdateThermalBar(CpuLoadBar, ec.CpuTempC, CpuBarBrush);
 
         int? safeGpuTemp = GpuTelemetry.GetSafeGpuTempC(ec, _app.LastGpuPowerState);
         if (_app.LastGpuPowerState == GpuPowerState.AsleepD3)
         {
             GpuTempText.Text = "Sleep";
             GpuTempText.Foreground = SleepBrush;
-            GpuFanText.Text = $"Fan {ec.GpuFanRpm} RPM • D3";
+            GpuFanText.Text = $"D3 • {ec.GpuFanRpm} RPM";
+            GpuLoadBar.Width = 0;
         }
         else if (safeGpuTemp is int gpuC)
         {
             GpuTempText.Text = $"{gpuC}°C";
             GpuTempText.Foreground = GetTempBrush(gpuC);
-            GpuFanText.Text = $"Fan {ec.GpuFanRpm} RPM ({ec.GpuFanDutyPercent}%)";
+            GpuFanText.Text = $"Fan {ec.GpuFanRpm} RPM • {ec.GpuFanDutyPercent}%";
+            UpdateThermalBar(GpuLoadBar, gpuC, GpuBarBrush);
         }
         else
         {
             GpuTempText.Text = "Idle";
             GpuTempText.Foreground = SleepBrush;
-            GpuFanText.Text = $"Fan {ec.GpuFanRpm} RPM ({ec.GpuFanDutyPercent}%)";
+            GpuFanText.Text = $"Fan {ec.GpuFanRpm} RPM • {ec.GpuFanDutyPercent}%";
+            GpuLoadBar.Width = 0;
         }
 
         if (_activeDrawer == DrawerTab.Fans)
@@ -386,17 +400,17 @@ public partial class PopupWindow : Window
     private void RebuildMyColorsGrid()
     {
         MyColorsGrid.Children.Clear();
+        var swatchStyle = (Style)FindResource("ColorSwatchButtonStyle");
         foreach (string hex in _app.Config.CustomKeyboardColors)
         {
             if (!AppConfig.TryParseHexColor(hex, out byte r, out byte g, out byte b)) continue;
+            var fill = new SolidColorBrush(Color.FromRgb(r, g, b));
+            fill.Freeze();
             var swatch = new Button
             {
-                Height = 19,
+                Style = swatchStyle,
                 Margin = new Thickness(2, 0, 2, 0),
-                Background = new SolidColorBrush(Color.FromRgb(r, g, b)),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(74, 85, 104)),
-                BorderThickness = new Thickness(1),
-                Cursor = System.Windows.Input.Cursors.Hand,
+                Background = fill,
                 ToolTip = $"Saved: {hex}",
                 Tag = hex,
             };
@@ -483,8 +497,13 @@ public partial class PopupWindow : Window
     {
         if (_isRecordingHotkey) CancelHotkeyRecording();
 
+        DrawerTab previous = _activeDrawer;
         _activeDrawer = _activeDrawer == tab ? DrawerTab.None : tab;
         ApplyDrawerVisibility();
+        if (_activeDrawer != DrawerTab.None && previous == DrawerTab.None)
+        {
+            AnimateFadeIn(DrawerBorder, 140);
+        }
         if (_activeDrawer == DrawerTab.Fans)
         {
             RefreshFanChartView();
@@ -530,17 +549,16 @@ public partial class PopupWindow : Window
     {
         RefreshRatesPanel.Children.Clear();
         IReadOnlyList<int> rates = supportedRates.Count > 0 ? supportedRates : [60, 144];
+        var itemStyle = (Style)FindResource("SegmentedItemStyle");
         foreach (int hz in rates)
         {
             var btn = new Button
             {
                 Content = $"{hz} Hz",
-                Style = (Style)FindResource("PillButtonStyle"),
-                Padding = new Thickness(9, 3.5, 9, 3.5),
-                FontSize = 11,
-                Margin = new Thickness(5, 0, 0, 0),
+                Style = itemStyle,
                 Tag = hz == selectedHz ? "Active" : null,
             };
+            Typography.SetNumeralAlignment(btn, FontNumeralAlignment.Tabular);
             int capturedHz = hz;
             btn.Click += (_, _) =>
             {
@@ -998,6 +1016,50 @@ public partial class PopupWindow : Window
         >= 75 => TempWarmBrush,
         _ => TempNormalBrush,
     };
+
+    private static string GetActiveProfileTag(PowerProfileId id) => id switch
+    {
+        PowerProfileId.PowerSaving => "ActivePowerSaving",
+        PowerProfileId.Quiet => "ActiveQuiet",
+        PowerProfileId.Entertainment => "ActiveEntertainment",
+        PowerProfileId.Performance => "ActivePerformance",
+        _ => "ActiveQuiet",
+    };
+
+    private static void UpdateThermalBar(Border bar, int tempC, Brush normalBrush)
+    {
+        double trackWidth = bar.Parent is FrameworkElement parent && parent.ActualWidth > 0 ? parent.ActualWidth : 148.0;
+        double ratio = Math.Clamp((tempC - 30.0) / 70.0, 0.08, 1.0);
+        bar.Width = Math.Round(trackWidth * ratio);
+        bar.Background = tempC switch
+        {
+            >= FanSafetyGuard.ThermalOverrideTempC => TempHotBrush,
+            >= 75 => TempWarmBrush,
+            _ => normalBrush,
+        };
+    }
+
+    private static void AnimateFadeIn(UIElement element, int durationMs)
+    {
+        if (!SystemParameters.ClientAreaAnimation)
+        {
+            element.BeginAnimation(OpacityProperty, null);
+            element.Opacity = 1;
+            return;
+        }
+
+        var anim = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(durationMs))
+        {
+            EasingFunction = EaseOut,
+        };
+        element.BeginAnimation(OpacityProperty, anim, HandoffBehavior.SnapshotAndReplace);
+    }
+
+    private static T Freeze<T>(T freezable) where T : Freezable
+    {
+        freezable.Freeze();
+        return freezable;
+    }
 
     private static string ShortBoost(CpuBoostMode mode) => mode switch
     {

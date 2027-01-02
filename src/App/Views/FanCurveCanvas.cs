@@ -29,19 +29,20 @@ public sealed class FanCurveCanvas : FrameworkElement
     private const double PadTop = 14.0;
     private const double PadBottom = 22.0;
 
-    private static readonly Brush PlotBgBrush = Freeze(new SolidColorBrush(Color.FromRgb(18, 21, 28)));
-    private static readonly Pen PlotBorderPen = Freeze(new Pen(Freeze(new SolidColorBrush(Color.FromRgb(42, 49, 62))), 1));
-    private static readonly Pen GridPen = Freeze(new Pen(Freeze(new SolidColorBrush(Color.FromArgb(80, 74, 86, 108))), 1));
-    private static readonly Brush AxisTextBrush = Freeze(new SolidColorBrush(Color.FromRgb(138, 148, 166)));
-    private static readonly Brush FloorZoneBrush = Freeze(new SolidColorBrush(Color.FromArgb(30, 245, 166, 35)));
-    private static readonly Pen FloorLinePen = Freeze(CreateDashedPen(Color.FromArgb(140, 245, 166, 35), 1));
-    private static readonly Brush HotZoneBrush = Freeze(new SolidColorBrush(Color.FromArgb(36, 255, 92, 92)));
-    private static readonly Pen HotLinePen = Freeze(CreateDashedPen(Color.FromArgb(160, 255, 92, 92), 1));
-    private static readonly Pen LiveTempPen = Freeze(CreateDashedPen(Color.FromArgb(180, 242, 245, 250), 1.2));
-    private static readonly Brush NodeHaloBrush = Freeze(new SolidColorBrush(Color.FromRgb(20, 23, 28)));
-    private static readonly Brush LabelBgBrush = Freeze(new SolidColorBrush(Color.FromArgb(225, 22, 26, 34)));
-    private static readonly Brush LabelTextBrush = Freeze(new SolidColorBrush(Color.FromRgb(242, 245, 250)));
-    private static readonly Typeface AxisTypeface = new("Segoe UI");
+    private static readonly Brush PlotBgBrush = Freeze(new SolidColorBrush(Color.FromRgb(11, 14, 19)));
+    private static readonly Pen PlotBorderPen = Freeze(new Pen(Freeze(new SolidColorBrush(Color.FromRgb(34, 42, 55))), 1));
+    private static readonly Pen GridPen = Freeze(new Pen(Freeze(new SolidColorBrush(Color.FromArgb(65, 92, 108, 134))), 1));
+    private static readonly Brush AxisTextBrush = Freeze(new SolidColorBrush(Color.FromRgb(125, 139, 159)));
+    private static readonly Brush FloorZoneBrush = Freeze(new SolidColorBrush(Color.FromArgb(26, 245, 158, 11)));
+    private static readonly Pen FloorLinePen = Freeze(CreateDashedPen(Color.FromArgb(135, 245, 158, 11), 1));
+    private static readonly Brush HotZoneBrush = Freeze(new SolidColorBrush(Color.FromArgb(32, 248, 113, 113)));
+    private static readonly Pen HotLinePen = Freeze(CreateDashedPen(Color.FromArgb(165, 248, 113, 113), 1));
+    private static readonly Pen LiveTempPen = Freeze(CreateDashedPen(Color.FromArgb(190, 241, 245, 249), 1.2));
+    private static readonly Brush NodeHaloBrush = Freeze(new SolidColorBrush(Color.FromRgb(14, 17, 22)));
+    private static readonly Brush LabelBgBrush = Freeze(new SolidColorBrush(Color.FromArgb(235, 17, 21, 28)));
+    private static readonly Pen LabelBorderPen = Freeze(new Pen(Freeze(new SolidColorBrush(Color.FromRgb(51, 63, 82))), 1));
+    private static readonly Brush LabelTextBrush = Freeze(new SolidColorBrush(Color.FromRgb(241, 245, 249)));
+    private static readonly Typeface AxisTypeface = new("Segoe UI Variable Text, Segoe UI");
 
     private FanCurvePoint[] _points = FanSafetyGuard.DefaultCpuCurve;
     private Color _accentColor = Color.FromRgb(76, 154, 255);
@@ -128,7 +129,7 @@ public sealed class FanCurveCanvas : FrameworkElement
             screenPts[i] = new Point(TempToX(_points[i].TempC, plot), DutyToY(_points[i].DutyPercent, plot));
         }
 
-        // Filled translucent area under curve
+        // Filled smooth vertical gradient area under curve
         var area = new StreamGeometry();
         using (StreamGeometryContext ctx = area.Open())
         {
@@ -137,37 +138,44 @@ public sealed class FanCurveCanvas : FrameworkElement
             ctx.LineTo(new Point(screenPts[^1].X, plot.Bottom), isStroked: false, isSmoothJoin: false);
         }
         area.Freeze();
-        dc.DrawGeometry(new SolidColorBrush(Color.FromArgb(48, _accentColor.R, _accentColor.G, _accentColor.B)), null, area);
+        var areaBrush = Freeze(new LinearGradientBrush(
+            Color.FromArgb(72, _accentColor.R, _accentColor.G, _accentColor.B),
+            Color.FromArgb(6, _accentColor.R, _accentColor.G, _accentColor.B),
+            new Point(0.5, 0),
+            new Point(0.5, 1)));
+        dc.DrawGeometry(areaBrush, null, area);
 
         // Curve polyline
-        var curvePen = new Pen(new SolidColorBrush(_accentColor), 2.2) { LineJoin = PenLineJoin.Round };
+        var accentBrush = Freeze(new SolidColorBrush(_accentColor));
+        var curvePen = Freeze(new Pen(accentBrush, 2.2) { LineJoin = PenLineJoin.Round, StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round });
         for (int i = 0; i < screenPts.Length - 1; i++)
         {
             dc.DrawLine(curvePen, screenPts[i], screenPts[i + 1]);
         }
 
         // Nodes: P0 & P3 locked anchors; P1 & P2 draggable
-        var accentBrush = new SolidColorBrush(_accentColor);
-        var lockedPen = new Pen(AxisTextBrush, 1.5);
+        var lockedPen = Freeze(new Pen(AxisTextBrush, 1.5));
+        var activeRingPen = Freeze(new Pen(Brushes.White, 1.8));
+        var idleRingPen = Freeze(new Pen(Brushes.White, 1.1));
         for (int i = 0; i < screenPts.Length; i++)
         {
             bool editable = i is 1 or 2;
             if (!editable)
             {
-                dc.DrawEllipse(NodeHaloBrush, lockedPen, screenPts[i], 4, 4);
+                dc.DrawEllipse(NodeHaloBrush, lockedPen, screenPts[i], 3.8, 3.8);
                 continue;
             }
 
             bool active = i == _dragIndex || i == _hoverIndex;
-            double r = active ? 7.0 : 5.5;
+            double r = active ? 6.8 : 5.4;
             dc.DrawEllipse(NodeHaloBrush, null, screenPts[i], r + 2, r + 2);
-            dc.DrawEllipse(accentBrush, new Pen(Brushes.White, active ? 1.8 : 1.0), screenPts[i], r, r);
+            dc.DrawEllipse(accentBrush, active ? activeRingPen : idleRingPen, screenPts[i], r, r);
 
-            // Compact coordinate tag above editable nodes
+            // Compact coordinate pill above editable nodes
             string tag = $"{_points[i].TempC}° / {_points[i].DutyPercent}%";
-            double tx = Math.Clamp(screenPts[i].X - 24, plot.Left + 2, plot.Right - 56);
-            double ty = Math.Max(plot.Top + 2, screenPts[i].Y - 22);
-            dc.DrawRoundedRectangle(LabelBgBrush, null, new Rect(tx - 3, ty - 1, 56, 15), 3, 3);
+            double tx = Math.Clamp(screenPts[i].X - 27, plot.Left + 3, plot.Right - 60);
+            double ty = Math.Max(plot.Top + 3, screenPts[i].Y - 24);
+            dc.DrawRoundedRectangle(LabelBgBrush, LabelBorderPen, new Rect(tx - 4, ty - 1.5, 58, 16), 4, 4);
             DrawLabel(dc, tag, new Point(tx, ty), LabelTextBrush, 9.5);
         }
     }

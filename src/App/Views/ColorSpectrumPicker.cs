@@ -21,8 +21,8 @@ public sealed class ColorSpectrumPicker : FrameworkElement
     private const double MinValue = 0.15;
 
     private static readonly WriteableBitmap CachedSpectrum = BuildSpectrumBitmap(180, 60);
-    private static readonly Pen BorderPen = FreezePen(Color.FromRgb(58, 69, 88), 1.0);
-    private static readonly Pen ReticleOuterPen = FreezePen(Color.FromRgb(15, 19, 26), 2.4);
+    private static readonly Pen BorderPen = FreezePen(Color.FromRgb(34, 42, 55), 1.0);
+    private static readonly Pen ReticleOuterPen = FreezePen(Color.FromRgb(11, 14, 19), 2.4);
     private static readonly Pen ReticleInnerPen = FreezePen(Colors.White, 1.5);
 
     private double _hueDeg = 278.0;

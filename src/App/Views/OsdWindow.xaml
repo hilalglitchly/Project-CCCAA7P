@@ -11,30 +11,48 @@
         Focusable="False"
         IsHitTestVisible="False"
         Topmost="True"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Ideal"
+        TextOptions.TextRenderingMode="ClearType"
         FontFamily="Segoe UI Variable Text, Segoe UI">
 
-    <Border Background="#EB14171C"
-            BorderBrush="#394354"
+    <Border Margin="12"
+            Background="#F00E1116"
+            BorderBrush="#2E3849"
             BorderThickness="1"
-            CornerRadius="10"
-            Padding="14,9">
+            CornerRadius="11"
+            Padding="14,10"
+            Effect="{StaticResource WindowShadow}">
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <Ellipse x:Name="AccentDot"
-                     Width="9"
-                     Height="9"
-                     Fill="#4C9AFF"
-                     Margin="0,0,10,0"
-                     VerticalAlignment="Center" />
-            <StackPanel>
+            <Border x:Name="AccentRing"
+                    Width="22"
+                    Height="22"
+                    CornerRadius="11"
+                    Background="#224C9AFF"
+                    BorderBrush="#554C9AFF"
+                    BorderThickness="1"
+                    Margin="0,0,10,0"
+                    VerticalAlignment="Center">
+                <Ellipse x:Name="AccentDot"
+                         Width="8"
+                         Height="8"
+                         Fill="#4C9AFF"
+                         HorizontalAlignment="Center"
+                         VerticalAlignment="Center" />
+            </Border>
+            <StackPanel VerticalAlignment="Center">
                 <TextBlock x:Name="TitleText"
                            Text="Quiet"
-                           Foreground="#F2F5FA"
+                           Foreground="#F1F5F9"
                            FontSize="13"
                            FontWeight="SemiBold" />
                 <TextBlock x:Name="DetailText"
                            Text="Boost Off • 144Hz"
-                           Foreground="#9AA4B5"
-                           FontSize="10.5" />
+                           Foreground="#9BA8BA"
+                           FontSize="10.5"
+                           Typography.NumeralAlignment="Tabular"
+                           Margin="0,1,0,0" />
             </StackPanel>
         </StackPanel>
     </Border>

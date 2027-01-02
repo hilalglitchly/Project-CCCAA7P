@@ -11,6 +11,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>ProjectCCCAA7P</AssemblyName>
     <RootNamespace>ProjectCCCAA7P</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
 
   <ItemGroup>
