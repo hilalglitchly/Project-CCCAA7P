@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Effects;
 using System.Windows.Threading;
 using ClevoCore.Dchu;
 using ClevoCore.Models;
@@ -103,6 +105,7 @@ public partial class App : System.Windows.Application
         SystemEvents.SessionSwitch += OnSessionSwitch;
 
         Config = AppConfig.Load();
+        ApplyTheme(Config.Theme);
         LastPowerSource = SafeGetPowerSource();
         ActiveProfile = Config.GetProfileForPowerSource(LastPowerSource.IsOnAc);
 
@@ -273,6 +276,82 @@ public partial class App : System.Windows.Application
         Config.ShowOsd = enabled;
         TrySaveConfig();
         _popup?.RefreshView("");
+    }
+
+    public void SetTheme(AppTheme theme)
+    {
+        if (Config.Theme == theme) return;
+        Config.Theme = theme;
+        TrySaveConfig();
+        ApplyTheme(theme);
+        _popup?.ApplyTheme(theme);
+        _popup?.RefreshView("");
+    }
+
+    public void ApplyTheme(AppTheme theme)
+    {
+        bool light = theme == AppTheme.Light;
+
+        SetBrush("BgRoot", light ? 0xF8 : 0x0E, light ? 0xFA : 0x11, light ? 0xFC : 0x16);
+        SetBrush("BgDrawer", light ? 0xF1 : 0x11, light ? 0xF5 : 0x15, light ? 0xF9 : 0x1C);
+        SetBrush("BgSurface", light ? 0xFF : 0x15, light ? 0xFF : 0x1A, light ? 0xFF : 0x22);
+        SetBrush("BgSunken", light ? 0xE8 : 0x0B, light ? 0xEE : 0x0E, light ? 0xF5 : 0x13);
+        SetBrush("BgControl", light ? 0xFF : 0x1C, light ? 0xFF : 0x23, light ? 0xFF : 0x2E);
+        SetBrush("BgControlHover", light ? 0xF1 : 0x24, light ? 0xF5 : 0x2D, light ? 0xF9 : 0x3B);
+        SetBrush("BgControlPressed", light ? 0xE2 : 0x16, light ? 0xE8 : 0x1C, light ? 0xF0 : 0x25);
+        SetBrush("BgSegHover", light ? 0xDC : 0x1B, light ? 0xE4 : 0x22, light ? 0xEE : 0x2E);
+
+        SetBrush("BorderShell", light ? 0xCB : 0x2A, light ? 0xD5 : 0x33, light ? 0xE1 : 0x42);
+        SetBrush("BorderSubtle", light ? 0xDC : 0x22, light ? 0xE3 : 0x2A, light ? 0xEC : 0x37);
+        SetBrush("BorderStrong", light ? 0x94 : 0x33, light ? 0xA3 : 0x3F, light ? 0xB8 : 0x52);
+        SetBrush("BorderActiveSubtle", light ? 0x93 : 0x2D, light ? 0xC5 : 0x5A, light ? 0xFD : 0x94);
+
+        SetBrush("TextPrimary", light ? 0x0F : 0xF1, light ? 0x17 : 0xF5, light ? 0x2A : 0xF9);
+        SetBrush("TextSecondary", light ? 0x47 : 0x9B, light ? 0x55 : 0xA8, light ? 0x69 : 0xBA);
+        SetBrush("TextMuted", light ? 0x64 : 0x7D, light ? 0x74 : 0x8B, light ? 0x8B : 0x9F);
+
+        SetBrush("AccentBlue", light ? 0x25 : 0x4C, light ? 0x63 : 0x9A, light ? 0xEB : 0xFF);
+        SetBrush("AccentBlueHover", light ? 0x1D : 0x63, light ? 0x4E : 0xA8, light ? 0xD8 : 0xFF);
+        SetBrush("AccentBluePressed", light ? 0x1E : 0x3B, light ? 0x40 : 0x87, light ? 0xAF : 0xEB);
+        SetBrush("PrimaryButtonFg", light ? 0xFF : 0x09, light ? 0xFF : 0x11, light ? 0xFF : 0x1D);
+        SetBrush("BgActive", light ? 0xDB : 0x16, light ? 0xEA : 0x28, light ? 0xFE : 0x40);
+        SetBrush("BorderAccent", light ? 0x25 : 0x4C, light ? 0x63 : 0x9A, light ? 0xEB : 0xFF);
+
+        SetBrush("AccentEmerald", light ? 0x05 : 0x34, light ? 0x96 : 0xD3, light ? 0x69 : 0x99);
+        SetBrush("BgActiveEmerald", light ? 0xD1 : 0x12, light ? 0xFA : 0x2B, light ? 0xE5 : 0x24);
+
+        SetBrush("AccentAmber", light ? 0xD9 : 0xF5, light ? 0x77 : 0x9E, light ? 0x06 : 0x0B);
+        SetBrush("BgActiveAmber", light ? 0xFE : 0x2C, light ? 0xF3 : 0x21, light ? 0xC7 : 0x11);
+
+        SetBrush("AccentCoral", light ? 0xDC : 0xF8, light ? 0x26 : 0x71, light ? 0x26 : 0x71);
+        SetBrush("BgActiveCoral", light ? 0xFE : 0x30, light ? 0xE2 : 0x18, light ? 0xE2 : 0x1C);
+
+        SetBrush("ToggleLedOff", light ? 0xCB : 0x33, light ? 0xD5 : 0x3F, light ? 0xE1 : 0x52);
+        SetBrush("SwitchKnobOn", light ? 0xFF : 0x09, light ? 0xFF : 0x11, light ? 0xFF : 0x1D);
+        SetBrush("SliderThumbFill", light ? 0xFF : 0xF1, light ? 0xFF : 0xF5, light ? 0xFF : 0xF9);
+        SetBrush("SliderThumbStroke", light ? 0x94 : 0x0E, light ? 0xA3 : 0x11, light ? 0xB8 : 0x16);
+        SetBrush("SwatchBorder", light ? 0x00 : 0xFF, light ? 0x00 : 0xFF, light ? 0x00 : 0xFF, light ? (byte)0x38 : (byte)0x40);
+        SetBrush("SwatchBorderHover", light ? 0x0F : 0xFF, light ? 0x17 : 0xFF, light ? 0x2A : 0xFF);
+        SetBrush("OsdBg", light ? 0xFF : 0x0E, light ? 0xFF : 0x11, light ? 0xFF : 0x16, light ? (byte)0xF2 : (byte)0xF0);
+        SetBrush("OsdBorder", light ? 0xCB : 0x2E, light ? 0xD5 : 0x38, light ? 0xE1 : 0x49);
+
+        var shadow = new DropShadowEffect
+        {
+            Color = Colors.Black,
+            Opacity = light ? 0.18 : 0.52,
+            BlurRadius = light ? 18 : 20,
+            ShadowDepth = light ? 4 : 6,
+            Direction = 270,
+        };
+        shadow.Freeze();
+        Resources["WindowShadow"] = shadow;
+    }
+
+    private void SetBrush(string key, int r, int g, int b, int a = 0xFF)
+    {
+        var brush = new SolidColorBrush(Color.FromArgb((byte)a, (byte)r, (byte)g, (byte)b));
+        brush.Freeze();
+        Resources[key] = brush;
     }
 
     public void PauseGlobalHotkey(bool paused)

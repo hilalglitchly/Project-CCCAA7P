@@ -29,26 +29,46 @@ public sealed class FanCurveCanvas : FrameworkElement
     private const double PadTop = 14.0;
     private const double PadBottom = 22.0;
 
-    private static readonly Brush PlotBgBrush = Freeze(new SolidColorBrush(Color.FromRgb(11, 14, 19)));
-    private static readonly Pen PlotBorderPen = Freeze(new Pen(Freeze(new SolidColorBrush(Color.FromRgb(34, 42, 55))), 1));
-    private static readonly Pen GridPen = Freeze(new Pen(Freeze(new SolidColorBrush(Color.FromArgb(65, 92, 108, 134))), 1));
-    private static readonly Brush AxisTextBrush = Freeze(new SolidColorBrush(Color.FromRgb(125, 139, 159)));
+    private static readonly Brush DarkPlotBgBrush = Freeze(new SolidColorBrush(Color.FromRgb(11, 14, 19)));
+    private static readonly Brush LightPlotBgBrush = Freeze(new SolidColorBrush(Color.FromRgb(233, 238, 245)));
+    private static readonly Pen DarkPlotBorderPen = Freeze(new Pen(Freeze(new SolidColorBrush(Color.FromRgb(34, 42, 55))), 1));
+    private static readonly Pen LightPlotBorderPen = Freeze(new Pen(Freeze(new SolidColorBrush(Color.FromRgb(203, 213, 225))), 1));
+    private static readonly Pen DarkGridPen = Freeze(new Pen(Freeze(new SolidColorBrush(Color.FromArgb(65, 92, 108, 134))), 1));
+    private static readonly Pen LightGridPen = Freeze(new Pen(Freeze(new SolidColorBrush(Color.FromArgb(90, 148, 163, 184))), 1));
+    private static readonly Brush DarkAxisTextBrush = Freeze(new SolidColorBrush(Color.FromRgb(125, 139, 159)));
+    private static readonly Brush LightAxisTextBrush = Freeze(new SolidColorBrush(Color.FromRgb(71, 85, 105)));
     private static readonly Brush FloorZoneBrush = Freeze(new SolidColorBrush(Color.FromArgb(26, 245, 158, 11)));
-    private static readonly Pen FloorLinePen = Freeze(CreateDashedPen(Color.FromArgb(135, 245, 158, 11), 1));
+    private static readonly Pen FloorLinePen = Freeze(CreateDashedPen(Color.FromArgb(145, 217, 119, 6), 1));
     private static readonly Brush HotZoneBrush = Freeze(new SolidColorBrush(Color.FromArgb(32, 248, 113, 113)));
-    private static readonly Pen HotLinePen = Freeze(CreateDashedPen(Color.FromArgb(165, 248, 113, 113), 1));
-    private static readonly Pen LiveTempPen = Freeze(CreateDashedPen(Color.FromArgb(190, 241, 245, 249), 1.2));
-    private static readonly Brush NodeHaloBrush = Freeze(new SolidColorBrush(Color.FromRgb(14, 17, 22)));
-    private static readonly Brush LabelBgBrush = Freeze(new SolidColorBrush(Color.FromArgb(235, 17, 21, 28)));
-    private static readonly Pen LabelBorderPen = Freeze(new Pen(Freeze(new SolidColorBrush(Color.FromRgb(51, 63, 82))), 1));
-    private static readonly Brush LabelTextBrush = Freeze(new SolidColorBrush(Color.FromRgb(241, 245, 249)));
+    private static readonly Pen HotLinePen = Freeze(CreateDashedPen(Color.FromArgb(170, 220, 38, 38), 1));
+    private static readonly Pen DarkLiveTempPen = Freeze(CreateDashedPen(Color.FromArgb(190, 241, 245, 249), 1.2));
+    private static readonly Pen LightLiveTempPen = Freeze(CreateDashedPen(Color.FromArgb(190, 15, 23, 42), 1.2));
+    private static readonly Brush DarkNodeHaloBrush = Freeze(new SolidColorBrush(Color.FromRgb(14, 17, 22)));
+    private static readonly Brush LightNodeHaloBrush = Freeze(new SolidColorBrush(Color.FromRgb(248, 250, 252)));
+    private static readonly Brush DarkLabelBgBrush = Freeze(new SolidColorBrush(Color.FromArgb(235, 17, 21, 28)));
+    private static readonly Brush LightLabelBgBrush = Freeze(new SolidColorBrush(Color.FromArgb(240, 255, 255, 255)));
+    private static readonly Pen DarkLabelBorderPen = Freeze(new Pen(Freeze(new SolidColorBrush(Color.FromRgb(51, 63, 82))), 1));
+    private static readonly Pen LightLabelBorderPen = Freeze(new Pen(Freeze(new SolidColorBrush(Color.FromRgb(203, 213, 225))), 1));
+    private static readonly Brush DarkLabelTextBrush = Freeze(new SolidColorBrush(Color.FromRgb(241, 245, 249)));
+    private static readonly Brush LightLabelTextBrush = Freeze(new SolidColorBrush(Color.FromRgb(15, 23, 42)));
     private static readonly Typeface AxisTypeface = new("Segoe UI Variable Text, Segoe UI");
 
     private FanCurvePoint[] _points = FanSafetyGuard.DefaultCpuCurve;
     private Color _accentColor = Color.FromRgb(76, 154, 255);
+    private bool _isDark = true;
     private int _liveTempC;
     private int _dragIndex = -1;
     private int _hoverIndex = -1;
+
+    private Brush PlotBgBrush => _isDark ? DarkPlotBgBrush : LightPlotBgBrush;
+    private Pen PlotBorderPen => _isDark ? DarkPlotBorderPen : LightPlotBorderPen;
+    private Pen GridPen => _isDark ? DarkGridPen : LightGridPen;
+    private Brush AxisTextBrush => _isDark ? DarkAxisTextBrush : LightAxisTextBrush;
+    private Pen LiveTempPen => _isDark ? DarkLiveTempPen : LightLiveTempPen;
+    private Brush NodeHaloBrush => _isDark ? DarkNodeHaloBrush : LightNodeHaloBrush;
+    private Brush LabelBgBrush => _isDark ? DarkLabelBgBrush : LightLabelBgBrush;
+    private Pen LabelBorderPen => _isDark ? DarkLabelBorderPen : LightLabelBorderPen;
+    private Brush LabelTextBrush => _isDark ? DarkLabelTextBrush : LightLabelTextBrush;
 
     public event Action<FanCurvePoint[]>? CurveChanged;
 
@@ -72,6 +92,13 @@ public sealed class FanCurveCanvas : FrameworkElement
     {
         if (_liveTempC == tempC) return;
         _liveTempC = tempC;
+        InvalidateVisual();
+    }
+
+    public void SetDarkTheme(bool isDark)
+    {
+        if (_isDark == isDark) return;
+        _isDark = isDark;
         InvalidateVisual();
     }
 

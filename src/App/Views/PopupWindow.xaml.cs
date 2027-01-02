@@ -20,17 +20,36 @@ public partial class PopupWindow : Window
 {
     private enum DrawerTab { None, Fans, Power, Keyboard, Settings }
 
-    private static readonly Color CpuAccentColor = Color.FromRgb(76, 154, 255);
-    private static readonly Color GpuAccentColor = Color.FromRgb(52, 211, 153);
-    private static readonly Brush TempNormalBrush = Freeze(new SolidColorBrush(Color.FromRgb(241, 245, 249)));
-    private static readonly Brush TempWarmBrush = Freeze(new SolidColorBrush(Color.FromRgb(245, 158, 11)));
-    private static readonly Brush TempHotBrush = Freeze(new SolidColorBrush(Color.FromRgb(248, 113, 113)));
-    private static readonly Brush SleepBrush = Freeze(new SolidColorBrush(Color.FromRgb(125, 139, 159)));
-    private static readonly Brush EcOkBrush = Freeze(new SolidColorBrush(Color.FromRgb(52, 211, 153)));
-    private static readonly Brush EcOfflineBrush = Freeze(new SolidColorBrush(Color.FromRgb(125, 139, 159)));
-    private static readonly Brush CpuBarBrush = Freeze(new SolidColorBrush(Color.FromRgb(76, 154, 255)));
-    private static readonly Brush GpuBarBrush = Freeze(new SolidColorBrush(Color.FromRgb(52, 211, 153)));
+    private static readonly Color DarkCpuAccent = Color.FromRgb(76, 154, 255);
+    private static readonly Color DarkGpuAccent = Color.FromRgb(52, 211, 153);
+    private static readonly Color LightCpuAccent = Color.FromRgb(37, 99, 235);
+    private static readonly Color LightGpuAccent = Color.FromRgb(5, 150, 105);
+
+    private static readonly Brush DarkTempNormalBrush = Freeze(new SolidColorBrush(Color.FromRgb(241, 245, 249)));
+    private static readonly Brush LightTempNormalBrush = Freeze(new SolidColorBrush(Color.FromRgb(15, 23, 42)));
+    private static readonly Brush DarkTempWarmBrush = Freeze(new SolidColorBrush(Color.FromRgb(245, 158, 11)));
+    private static readonly Brush LightTempWarmBrush = Freeze(new SolidColorBrush(Color.FromRgb(217, 119, 6)));
+    private static readonly Brush DarkTempHotBrush = Freeze(new SolidColorBrush(Color.FromRgb(248, 113, 113)));
+    private static readonly Brush LightTempHotBrush = Freeze(new SolidColorBrush(Color.FromRgb(220, 38, 38)));
+    private static readonly Brush DarkSleepBrush = Freeze(new SolidColorBrush(Color.FromRgb(125, 139, 159)));
+    private static readonly Brush LightSleepBrush = Freeze(new SolidColorBrush(Color.FromRgb(100, 116, 139)));
+    private static readonly Brush DarkEcOkBrush = Freeze(new SolidColorBrush(Color.FromRgb(52, 211, 153)));
+    private static readonly Brush LightEcOkBrush = Freeze(new SolidColorBrush(Color.FromRgb(5, 150, 105)));
+    private static readonly Brush DarkCpuBarBrush = Freeze(new SolidColorBrush(Color.FromRgb(76, 154, 255)));
+    private static readonly Brush LightCpuBarBrush = Freeze(new SolidColorBrush(Color.FromRgb(37, 99, 235)));
     private static readonly CubicEase EaseOut = Freeze(new CubicEase { EasingMode = EasingMode.EaseOut });
+
+    private bool IsDarkTheme => _app.Config.Theme != AppTheme.Light;
+    private Color CpuAccentColor => IsDarkTheme ? DarkCpuAccent : LightCpuAccent;
+    private Color GpuAccentColor => IsDarkTheme ? DarkGpuAccent : LightGpuAccent;
+    private Brush TempNormalBrush => IsDarkTheme ? DarkTempNormalBrush : LightTempNormalBrush;
+    private Brush TempWarmBrush => IsDarkTheme ? DarkTempWarmBrush : LightTempWarmBrush;
+    private Brush TempHotBrush => IsDarkTheme ? DarkTempHotBrush : LightTempHotBrush;
+    private Brush SleepBrush => IsDarkTheme ? DarkSleepBrush : LightSleepBrush;
+    private Brush EcOkBrush => IsDarkTheme ? DarkEcOkBrush : LightEcOkBrush;
+    private Brush EcOfflineBrush => SleepBrush;
+    private Brush CpuBarBrush => IsDarkTheme ? DarkCpuBarBrush : LightCpuBarBrush;
+    private Brush GpuBarBrush => EcOkBrush;
 
     private readonly App _app;
     private readonly Dictionary<PowerProfileId, (Button Tile, TextBlock Meta)> _tiles;
@@ -88,7 +107,15 @@ public partial class PopupWindow : Window
         FanCurveChart.CurveChanged += OnFanCurveChartChanged;
         KbSpectrumPicker.ColorPreviewChanged += OnKbSpectrumPreview;
         KbSpectrumPicker.ColorCommitted += OnKbSpectrumCommitted;
+        ApplyTheme(app.Config.Theme);
         _isBinding = false;
+    }
+
+    public void ApplyTheme(AppTheme theme)
+    {
+        bool isDark = theme != AppTheme.Light;
+        FanCurveChart.SetDarkTheme(isDark);
+        KbSpectrumPicker.SetDarkTheme(isDark);
     }
 
     public bool WasJustDeactivated => Environment.TickCount64 - _lastDeactivatedTick < 250;
@@ -188,6 +215,8 @@ public partial class PopupWindow : Window
             BtnBatteryCustom.Content = $"{config.FlexiCustomStartPercent}-{config.FlexiCustomStopPercent}%";
 
             // Drawer: Settings & Custom Hotkey
+            BtnThemeDark.Tag = config.Theme == AppTheme.Dark ? "Active" : null;
+            BtnThemeLight.Tag = config.Theme == AppTheme.Light ? "Active" : null;
             AutoSwitchCheckBox.IsChecked = config.AutoSwitchAcDc;
             AcDcSummaryText.Text = $"{ShortName(config.LastAcProfile)} / {ShortName(config.LastDcProfile)}";
             ShowOsdCheckBox.IsChecked = config.ShowOsd;
@@ -887,6 +916,12 @@ public partial class PopupWindow : Window
         });
     }
 
+    private void Theme_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isBinding) return;
+        _app.SetTheme(ReferenceEquals(sender, BtnThemeLight) ? AppTheme.Light : AppTheme.Dark);
+    }
+
     private void AutoSwitchCheckBox_Changed(object sender, RoutedEventArgs e)
     {
         if (_isBinding) return;
@@ -1011,7 +1046,7 @@ public partial class PopupWindow : Window
         }
     }
 
-    private static Brush GetTempBrush(int tempC) => tempC switch
+    private Brush GetTempBrush(int tempC) => tempC switch
     {
         >= FanSafetyGuard.ThermalOverrideTempC => TempHotBrush,
         >= 75 => TempWarmBrush,
@@ -1027,7 +1062,7 @@ public partial class PopupWindow : Window
         _ => "ActiveQuiet",
     };
 
-    private static void UpdateThermalBar(Border bar, int tempC, Brush normalBrush)
+    private void UpdateThermalBar(Border bar, int tempC, Brush normalBrush)
     {
         double trackWidth = bar.Parent is FrameworkElement parent && parent.ActualWidth > 0 ? parent.ActualWidth : 148.0;
         double ratio = Math.Clamp((tempC - 30.0) / 70.0, 0.08, 1.0);

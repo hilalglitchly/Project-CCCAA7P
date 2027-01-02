@@ -11,6 +11,7 @@ public sealed class AppConfigTests
         var cfg = AppConfig.CreateDefault();
 
         Assert.Equal(PowerProfileId.Quiet, cfg.LastAcProfile);
+        Assert.Equal(AppTheme.Dark, cfg.Theme);
         Assert.Equal(PowerProfileId.PowerSaving, cfg.LastDcProfile);
         Assert.True(cfg.AutoSwitchAcDc);
 
@@ -46,6 +47,7 @@ public sealed class AppConfigTests
             cfg.RememberProfileForPowerSource(isOnAc: true, PowerProfileId.Performance);
             cfg.RememberProfileForPowerSource(isOnAc: false, PowerProfileId.Quiet);
             cfg.AutoSwitchAcDc = false;
+            cfg.Theme = AppTheme.Light;
             cfg.GetProfile(PowerProfileId.Performance).BoostMode = CpuBoostMode.EfficientEnabled;
             cfg.GetProfile(PowerProfileId.Performance).MaxCpuPercent = 90;
             cfg.Save(path);
@@ -54,6 +56,7 @@ public sealed class AppConfigTests
             Assert.Equal(PowerProfileId.Performance, loaded.GetProfileForPowerSource(isOnAc: true));
             Assert.Equal(PowerProfileId.Quiet, loaded.GetProfileForPowerSource(isOnAc: false));
             Assert.False(loaded.AutoSwitchAcDc);
+            Assert.Equal(AppTheme.Light, loaded.Theme);
             Assert.Equal(CpuBoostMode.EfficientEnabled, loaded.GetProfile(PowerProfileId.Performance).BoostMode);
             Assert.Equal(90, loaded.GetProfile(PowerProfileId.Performance).MaxCpuPercent);
         }
@@ -90,6 +93,7 @@ public sealed class AppConfigTests
         var cfg = new AppConfig
         {
             LastAcProfile = (PowerProfileId)99,
+            Theme = (AppTheme)42,
             Profiles = new Dictionary<PowerProfileId, ProfileSettings>
             {
                 [PowerProfileId.Quiet] = new()
@@ -105,6 +109,7 @@ public sealed class AppConfigTests
         cfg.Normalize();
 
         Assert.Equal(PowerProfileId.Quiet, cfg.LastAcProfile);
+        Assert.Equal(AppTheme.Dark, cfg.Theme);
         Assert.Equal(4, cfg.Profiles.Count);
 
         var quiet = cfg.GetProfile(PowerProfileId.Quiet);

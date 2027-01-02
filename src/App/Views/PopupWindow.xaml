@@ -1,4 +1,4 @@
-<Window x:Class="ProjectCCCAA7P.Views.PopupWindow"
+﻿<Window x:Class="ProjectCCCAA7P.Views.PopupWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="clr-namespace:ProjectCCCAA7P.Views"
@@ -29,20 +29,20 @@
                 Grid.Column="0"
                 Width="332"
                 Margin="0,0,10,0"
-                Background="{StaticResource BgDrawer}"
-                BorderBrush="{StaticResource BorderShell}"
+                Background="{DynamicResource BgDrawer}"
+                BorderBrush="{DynamicResource BorderShell}"
                 BorderThickness="1"
                 CornerRadius="12"
                 Padding="14"
                 VerticalAlignment="Bottom"
-                Effect="{StaticResource WindowShadow}"
+                Effect="{DynamicResource WindowShadow}"
                 Visibility="Collapsed">
             <StackPanel>
                 <!-- Drawer Header -->
                 <Grid Margin="0,0,0,11">
                     <TextBlock x:Name="DrawerTitleText"
                                Text="Fans"
-                               Foreground="{StaticResource TextPrimary}"
+                               Foreground="{DynamicResource TextPrimary}"
                                FontSize="13"
                                FontWeight="SemiBold"
                                VerticalAlignment="Center" />
@@ -72,8 +72,8 @@
                             </StackPanel>
                         </Border>
                         <TextBlock x:Name="CurveLiveTempLabel"
-                                   Text="—°C"
-                                   Foreground="{StaticResource TextSecondary}"
+                                   Text="â€”Â°C"
+                                   Foreground="{DynamicResource TextSecondary}"
                                    FontSize="11.5"
                                    FontWeight="SemiBold"
                                    Typography.NumeralAlignment="Tabular"
@@ -82,7 +82,7 @@
                     </Grid>
 
                     <Grid Margin="0,0,0,8">
-                        <TextBlock Text="Preset" Foreground="{StaticResource TextSecondary}" FontSize="11" VerticalAlignment="Center" />
+                        <TextBlock Text="Preset" Foreground="{DynamicResource TextSecondary}" FontSize="11" VerticalAlignment="Center" />
                         <Border Style="{StaticResource SegmentedTrackStyle}" HorizontalAlignment="Right">
                             <StackPanel Orientation="Horizontal">
                                 <Button x:Name="BtnFanPresetSilent" Content="Silent" Style="{StaticResource SegmentedItemStyle}" Padding="9,3.5" FontSize="10.5" Click="FanPreset_Click" />
@@ -92,20 +92,20 @@
                         </Border>
                     </Grid>
 
-                    <Border Background="{StaticResource BgSunken}"
-                            BorderBrush="{StaticResource BorderSubtle}"
+                    <Border Background="{DynamicResource BgSunken}"
+                            BorderBrush="{DynamicResource BorderSubtle}"
                             BorderThickness="1"
                             CornerRadius="9"
                             Padding="6"
                             Margin="0,0,0,8"
-                            ToolTip="Drag P1/P2 nodes. Safety floor: ≥60°C min 30%, ≥88°C forces 100%.">
+                            ToolTip="Drag P1/P2 nodes. Safety floor: â‰¥60Â°C min 30%, â‰¥88Â°C forces 100%.">
                         <views:FanCurveCanvas x:Name="FanCurveChart" Height="178" />
                     </Border>
 
                     <Grid Margin="0,0,0,12">
                         <TextBlock x:Name="CurveSummaryText"
                                    Text=""
-                                   Foreground="{StaticResource TextMuted}"
+                                   Foreground="{DynamicResource TextMuted}"
                                    FontSize="10"
                                    Typography.NumeralAlignment="Tabular"
                                    VerticalAlignment="Center" />
@@ -116,19 +116,19 @@
                     </Grid>
 
                     <!-- Fan Offset (%) -->
-                    <Border Background="{StaticResource BgSurface}"
-                            BorderBrush="{StaticResource BorderSubtle}"
+                    <Border Background="{DynamicResource BgSurface}"
+                            BorderBrush="{DynamicResource BorderSubtle}"
                             BorderThickness="1"
                             CornerRadius="9"
                             Padding="11,9">
                         <StackPanel>
                             <Grid Margin="0,0,0,5">
-                                <TextBlock Text="Offset" Foreground="{StaticResource TextSecondary}" FontSize="11.5" FontWeight="Medium" VerticalAlignment="Center" />
+                                <TextBlock Text="Offset" Foreground="{DynamicResource TextSecondary}" FontSize="11.5" FontWeight="Medium" VerticalAlignment="Center" />
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                     <Button Content="-5" Style="{StaticResource GhostButtonStyle}" Padding="6,2" FontSize="10.5" Click="FanOffsetStep_Click" Tag="-5" />
                                     <TextBlock x:Name="FanOffsetValueText"
                                                Text="+0%"
-                                               Foreground="{StaticResource AccentBlue}"
+                                               Foreground="{DynamicResource AccentBlue}"
                                                FontSize="11.5"
                                                FontWeight="SemiBold"
                                                Typography.NumeralAlignment="Tabular"
@@ -155,8 +155,8 @@
 
                 <!-- Drawer Tab 2: CPU Overrides & Charge Limit -->
                 <StackPanel x:Name="DrawerPowerPanel" Visibility="Collapsed">
-                    <Border Background="{StaticResource BgSurface}"
-                            BorderBrush="{StaticResource BorderSubtle}"
+                    <Border Background="{DynamicResource BgSurface}"
+                            BorderBrush="{DynamicResource BorderSubtle}"
                             BorderThickness="1"
                             CornerRadius="9"
                             Padding="12,10"
@@ -164,8 +164,8 @@
                         <StackPanel>
                             <Grid Margin="0,0,0,10">
                                 <TextBlock x:Name="OverridesHeader"
-                                           Text="Quiet · CPU"
-                                           Foreground="{StaticResource TextPrimary}"
+                                           Text="Quiet Â· CPU"
+                                           Foreground="{DynamicResource TextPrimary}"
                                            FontSize="11.5"
                                            FontWeight="SemiBold"
                                            VerticalAlignment="Center" />
@@ -181,7 +181,7 @@
                                     <ColumnDefinition Width="54" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Boost" Foreground="{StaticResource TextSecondary}" FontSize="11.5" VerticalAlignment="Center" />
+                                <TextBlock Text="Boost" Foreground="{DynamicResource TextSecondary}" FontSize="11.5" VerticalAlignment="Center" />
                                 <ComboBox x:Name="BoostCombo"
                                           Grid.Column="1"
                                           Style="{StaticResource DarkComboBoxStyle}"
@@ -195,7 +195,7 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="38" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Min" Foreground="{StaticResource TextSecondary}" FontSize="11.5" VerticalAlignment="Center" />
+                                <TextBlock Text="Min" Foreground="{DynamicResource TextSecondary}" FontSize="11.5" VerticalAlignment="Center" />
                                 <Slider x:Name="MinCpuSlider"
                                         Grid.Column="1"
                                         Minimum="5"
@@ -210,7 +210,7 @@
                                 <TextBlock x:Name="MinCpuValueText"
                                            Grid.Column="2"
                                            Text="5%"
-                                           Foreground="{StaticResource TextPrimary}"
+                                           Foreground="{DynamicResource TextPrimary}"
                                            FontSize="11.5"
                                            FontWeight="SemiBold"
                                            Typography.NumeralAlignment="Tabular"
@@ -224,7 +224,7 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="38" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Max" Foreground="{StaticResource TextSecondary}" FontSize="11.5" VerticalAlignment="Center" />
+                                <TextBlock Text="Max" Foreground="{DynamicResource TextSecondary}" FontSize="11.5" VerticalAlignment="Center" />
                                 <Slider x:Name="MaxCpuSlider"
                                         Grid.Column="1"
                                         Minimum="5"
@@ -239,7 +239,7 @@
                                 <TextBlock x:Name="MaxCpuValueText"
                                            Grid.Column="2"
                                            Text="100%"
-                                           Foreground="{StaticResource TextPrimary}"
+                                           Foreground="{DynamicResource TextPrimary}"
                                            FontSize="11.5"
                                            FontWeight="SemiBold"
                                            Typography.NumeralAlignment="Tabular"
@@ -251,14 +251,14 @@
 
                     <!-- Custom Battery Charge Limit -->
                     <Border x:Name="FlexiCustomCard"
-                            Background="{StaticResource BgSurface}"
-                            BorderBrush="{StaticResource BorderSubtle}"
+                            Background="{DynamicResource BgSurface}"
+                            BorderBrush="{DynamicResource BorderSubtle}"
                             BorderThickness="1"
                             CornerRadius="9"
                             Padding="12,10">
                         <StackPanel>
                             <TextBlock Text="Charge Limit"
-                                       Foreground="{StaticResource TextPrimary}"
+                                       Foreground="{DynamicResource TextPrimary}"
                                        FontSize="11.5"
                                        FontWeight="SemiBold"
                                        Margin="0,0,0,10" />
@@ -269,7 +269,7 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="38" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Start" Foreground="{StaticResource TextSecondary}" FontSize="11.5" VerticalAlignment="Center" />
+                                <TextBlock Text="Start" Foreground="{DynamicResource TextSecondary}" FontSize="11.5" VerticalAlignment="Center" />
                                 <Slider x:Name="FlexiStartSlider"
                                         Grid.Column="1"
                                         Minimum="40"
@@ -281,7 +281,7 @@
                                 <TextBlock x:Name="FlexiStartText"
                                            Grid.Column="2"
                                            Text="60%"
-                                           Foreground="{StaticResource TextPrimary}"
+                                           Foreground="{DynamicResource TextPrimary}"
                                            FontSize="11.5"
                                            FontWeight="SemiBold"
                                            Typography.NumeralAlignment="Tabular"
@@ -295,7 +295,7 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="38" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Stop" Foreground="{StaticResource TextSecondary}" FontSize="11.5" VerticalAlignment="Center" />
+                                <TextBlock Text="Stop" Foreground="{DynamicResource TextSecondary}" FontSize="11.5" VerticalAlignment="Center" />
                                 <Slider x:Name="FlexiStopSlider"
                                         Grid.Column="1"
                                         Minimum="50"
@@ -307,7 +307,7 @@
                                 <TextBlock x:Name="FlexiStopText"
                                            Grid.Column="2"
                                            Text="80%"
-                                           Foreground="{StaticResource TextPrimary}"
+                                           Foreground="{DynamicResource TextPrimary}"
                                            FontSize="11.5"
                                            FontWeight="SemiBold"
                                            Typography.NumeralAlignment="Tabular"
@@ -325,15 +325,15 @@
 
                 <!-- Drawer Tab 3: Keyboard Lighting -->
                 <StackPanel x:Name="DrawerKeyboardPanel" Visibility="Collapsed">
-                    <Border Background="{StaticResource BgSurface}"
-                            BorderBrush="{StaticResource BorderSubtle}"
+                    <Border Background="{DynamicResource BgSurface}"
+                            BorderBrush="{DynamicResource BorderSubtle}"
                             BorderThickness="1"
                             CornerRadius="9"
                             Padding="11,10"
                             Margin="0,0,0,10">
                         <StackPanel>
                             <Grid Margin="0,0,0,8">
-                                <TextBlock Text="Level" Foreground="{StaticResource TextSecondary}" FontSize="11" VerticalAlignment="Center" />
+                                <TextBlock Text="Level" Foreground="{DynamicResource TextSecondary}" FontSize="11" VerticalAlignment="Center" />
                                 <Border Style="{StaticResource SegmentedTrackStyle}" HorizontalAlignment="Right">
                                     <StackPanel Orientation="Horizontal">
                                         <Button x:Name="BtnKb0" Content="Off" Style="{StaticResource SegmentedItemStyle}" Padding="8,3" FontSize="10.5" Click="KbLevel_Click" />
@@ -346,7 +346,7 @@
                             </Grid>
 
                             <Grid Margin="0,0,0,8" ToolTip="Cycle lighting mode with Fn + /">
-                                <TextBlock Text="Mode" Foreground="{StaticResource TextSecondary}" FontSize="11" VerticalAlignment="Center" />
+                                <TextBlock Text="Mode" Foreground="{DynamicResource TextSecondary}" FontSize="11" VerticalAlignment="Center" />
                                 <Border Style="{StaticResource SegmentedTrackStyle}" HorizontalAlignment="Right">
                                     <StackPanel Orientation="Horizontal">
                                         <Button x:Name="BtnKbModeStatic" Content="Static" Style="{StaticResource SegmentedItemStyle}" Padding="7.5,3" FontSize="10" Click="KbMode_Click" />
@@ -358,7 +358,7 @@
                             </Grid>
 
                             <Grid x:Name="KbSpeedRow" Margin="0,0,0,9">
-                                <TextBlock Text="Speed" Foreground="{StaticResource TextSecondary}" FontSize="11" VerticalAlignment="Center" />
+                                <TextBlock Text="Speed" Foreground="{DynamicResource TextSecondary}" FontSize="11" VerticalAlignment="Center" />
                                 <Border Style="{StaticResource SegmentedTrackStyle}" HorizontalAlignment="Right">
                                     <StackPanel Orientation="Horizontal">
                                         <Button x:Name="BtnKbSpeedSlow" Content="Slow" Style="{StaticResource SegmentedItemStyle}" Padding="9,3" FontSize="10" Click="KbSpeed_Click" />
@@ -377,7 +377,7 @@
                                             Height="24"
                                             CornerRadius="6"
                                             Background="#7F00C8"
-                                            BorderBrush="#40FFFFFF"
+                                            BorderBrush="{DynamicResource SwatchBorder}"
                                             BorderThickness="1"
                                             Margin="0,0,8,0" />
                                     <TextBox x:Name="KbHexInput"
@@ -420,7 +420,7 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Saved"
-                                           Foreground="{StaticResource TextMuted}"
+                                           Foreground="{DynamicResource TextMuted}"
                                            FontSize="10"
                                            VerticalAlignment="Center"
                                            Margin="0,0,8,0" />
@@ -429,14 +429,14 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Background="{StaticResource BgSurface}"
-                            BorderBrush="{StaticResource BorderSubtle}"
+                    <Border Background="{DynamicResource BgSurface}"
+                            BorderBrush="{DynamicResource BorderSubtle}"
                             BorderThickness="1"
                             CornerRadius="9"
                             Padding="11,10">
                         <StackPanel>
                             <Grid Margin="0,0,0,10">
-                                <TextBlock Text="Sleep" Foreground="{StaticResource TextSecondary}" FontSize="11" VerticalAlignment="Center" />
+                                <TextBlock Text="Sleep" Foreground="{DynamicResource TextSecondary}" FontSize="11" VerticalAlignment="Center" />
                                 <Border Style="{StaticResource SegmentedTrackStyle}" HorizontalAlignment="Right">
                                     <StackPanel x:Name="KbSleepPanel" Orientation="Horizontal">
                                         <Button x:Name="BtnSleep0" Content="Off" Tag="0" Style="{StaticResource SegmentedItemStyle}" Padding="8,3" FontSize="10" Click="KbSleep_Click" />
@@ -448,7 +448,7 @@
                                 </Border>
                             </Grid>
 
-                            <Border Height="1" Background="{StaticResource BorderSubtle}" Margin="0,0,0,10" />
+                            <Border Height="1" Background="{DynamicResource BorderSubtle}" Margin="0,0,0,10" />
 
                             <CheckBox x:Name="KbBootCheckBox"
                                       Style="{StaticResource DarkCheckBoxStyle}"
@@ -468,13 +468,25 @@
 
                 <!-- Drawer Tab 4: Settings -->
                 <StackPanel x:Name="DrawerSettingsPanel" Visibility="Collapsed">
-                    <Border Background="{StaticResource BgSurface}"
-                            BorderBrush="{StaticResource BorderSubtle}"
+                    <Border Background="{DynamicResource BgSurface}"
+                            BorderBrush="{DynamicResource BorderSubtle}"
                             BorderThickness="1"
                             CornerRadius="9"
                             Padding="12,10"
                             Margin="0,0,0,10">
                         <StackPanel>
+                            <Grid Margin="0,0,0,10">
+                                <TextBlock Text="Theme" Foreground="{DynamicResource TextSecondary}" FontSize="11.5" VerticalAlignment="Center" />
+                                <Border Style="{StaticResource SegmentedTrackStyle}" HorizontalAlignment="Right">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button x:Name="BtnThemeDark" Content="Dark" Style="{StaticResource SegmentedItemStyle}" Padding="10,3.5" FontSize="10.5" Click="Theme_Click" />
+                                        <Button x:Name="BtnThemeLight" Content="Light" Style="{StaticResource SegmentedItemStyle}" Padding="10,3.5" FontSize="10.5" Click="Theme_Click" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <Border Height="1" Background="{DynamicResource BorderSubtle}" Margin="0,0,0,10" />
+
                             <Grid Margin="0,0,0,9">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -488,7 +500,7 @@
                                 <TextBlock x:Name="AcDcSummaryText"
                                            Grid.Column="1"
                                            Text="Quiet / Saving"
-                                           Foreground="{StaticResource TextMuted}"
+                                           Foreground="{DynamicResource TextMuted}"
                                            FontSize="10"
                                            VerticalAlignment="Center" />
                             </Grid>
@@ -510,8 +522,8 @@
                     </Border>
 
                     <!-- Profile Cycle Hotkey -->
-                    <Border Background="{StaticResource BgSurface}"
-                            BorderBrush="{StaticResource BorderSubtle}"
+                    <Border Background="{DynamicResource BgSurface}"
+                            BorderBrush="{DynamicResource BorderSubtle}"
                             BorderThickness="1"
                             CornerRadius="9"
                             Padding="12,10">
@@ -539,7 +551,7 @@
 
                             <TextBlock x:Name="HotkeyHintText"
                                        Text=""
-                                       Foreground="{StaticResource AccentAmber}"
+                                       Foreground="{DynamicResource AccentAmber}"
                                        FontSize="10"
                                        Margin="2,6,0,0"
                                        Visibility="Collapsed"
@@ -554,13 +566,13 @@
         <Border x:Name="MainShellBorder"
                 Grid.Column="1"
                 Width="368"
-                Background="{StaticResource BgRoot}"
-                BorderBrush="{StaticResource BorderShell}"
+                Background="{DynamicResource BgRoot}"
+                BorderBrush="{DynamicResource BorderShell}"
                 BorderThickness="1"
                 CornerRadius="12"
                 Padding="13,12,13,10"
                 VerticalAlignment="Bottom"
-                Effect="{StaticResource WindowShadow}">
+                Effect="{DynamicResource WindowShadow}">
             <StackPanel>
                 <!-- Header (Single-Line, Zero Subtitle Bloat) -->
                 <Grid Margin="0,0,0,11">
@@ -571,54 +583,54 @@
 
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Text="CCCAA7P"
-                                   Foreground="{StaticResource TextPrimary}"
+                                   Foreground="{DynamicResource TextPrimary}"
                                    FontSize="13.5"
                                    FontWeight="SemiBold" />
                         <Ellipse x:Name="EcStatusDot"
                                  Width="7"
                                  Height="7"
-                                 Fill="{StaticResource AccentEmerald}"
+                                 Fill="{DynamicResource AccentEmerald}"
                                  Margin="7,1,0,0"
-                                 ToolTip="Aspire A715-59G • EC Connected" />
+                                 ToolTip="Aspire A715-59G â€¢ EC Connected" />
                     </StackPanel>
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                         <Border x:Name="FanStatusBadge"
                                 Visibility="Collapsed"
-                                Background="{StaticResource BgSurface}"
-                                BorderBrush="{StaticResource BorderSubtle}"
+                                Background="{DynamicResource BgSurface}"
+                                BorderBrush="{DynamicResource BorderSubtle}"
                                 BorderThickness="1"
                                 CornerRadius="6"
                                 Padding="6.5,3"
                                 Margin="0,0,5,0">
                             <TextBlock x:Name="FanStatusBadgeText"
                                        Text="Max"
-                                       Foreground="{StaticResource AccentCoral}"
+                                       Foreground="{DynamicResource AccentCoral}"
                                        FontSize="10.5"
                                        FontWeight="SemiBold"
                                        Typography.NumeralAlignment="Tabular" />
                         </Border>
-                        <Border Background="{StaticResource BgSurface}"
-                                BorderBrush="{StaticResource BorderSubtle}"
+                        <Border Background="{DynamicResource BgSurface}"
+                                BorderBrush="{DynamicResource BorderSubtle}"
                                 BorderThickness="1"
                                 CornerRadius="6"
                                 Padding="6.5,3"
                                 Margin="0,0,5,0">
                             <TextBlock x:Name="PowerSourceBadge"
                                        Text="AC"
-                                       Foreground="{StaticResource TextPrimary}"
+                                       Foreground="{DynamicResource TextPrimary}"
                                        FontSize="10.5"
                                        FontWeight="SemiBold"
                                        Typography.NumeralAlignment="Tabular" />
                         </Border>
-                        <Border Background="{StaticResource BgSurface}"
-                                BorderBrush="{StaticResource BorderSubtle}"
+                        <Border Background="{DynamicResource BgSurface}"
+                                BorderBrush="{DynamicResource BorderSubtle}"
                                 BorderThickness="1"
                                 CornerRadius="6"
                                 Padding="6.5,3">
                             <TextBlock x:Name="RefreshBadge"
                                        Text="144 Hz"
-                                       Foreground="{StaticResource AccentBlue}"
+                                       Foreground="{DynamicResource AccentBlue}"
                                        FontSize="10.5"
                                        FontWeight="SemiBold"
                                        Typography.NumeralAlignment="Tabular" />
@@ -629,8 +641,8 @@
                 <!-- Telemetry Cluster -->
                 <StackPanel x:Name="TelemetryPanel" Margin="0,0,0,10">
                     <UniformGrid Columns="2" Margin="0,0,0,6">
-                        <Border Background="{StaticResource BgSurface}"
-                                BorderBrush="{StaticResource BorderSubtle}"
+                        <Border Background="{DynamicResource BgSurface}"
+                                BorderBrush="{DynamicResource BorderSubtle}"
                                 BorderThickness="1"
                                 CornerRadius="9"
                                 Padding="11,8,11,7"
@@ -647,16 +659,16 @@
                                                    Style="{StaticResource SectionLabelStyle}"
                                                    Typography.NumeralAlignment="Tabular" />
                                         <TextBlock x:Name="CpuFanText"
-                                                   Text="— RPM"
-                                                   Foreground="{StaticResource TextSecondary}"
+                                                   Text="â€” RPM"
+                                                   Foreground="{DynamicResource TextSecondary}"
                                                    FontSize="10"
                                                    Typography.NumeralAlignment="Tabular"
                                                    Margin="0,2,0,0" />
                                     </StackPanel>
                                     <TextBlock x:Name="CpuTempText"
                                                Grid.Column="1"
-                                               Text="—°C"
-                                               Foreground="{StaticResource TextPrimary}"
+                                               Text="â€”Â°C"
+                                               Foreground="{DynamicResource TextPrimary}"
                                                FontSize="19"
                                                FontWeight="SemiBold"
                                                Typography.NumeralAlignment="Tabular"
@@ -664,21 +676,21 @@
                                 </Grid>
                                 <Border Height="2.5"
                                         CornerRadius="1.25"
-                                        Background="{StaticResource BgSunken}"
+                                        Background="{DynamicResource BgSunken}"
                                         Margin="0,6,0,0"
                                         ClipToBounds="True">
                                     <Border x:Name="CpuLoadBar"
                                             Height="2.5"
                                             CornerRadius="1.25"
-                                            Background="{StaticResource AccentBlue}"
+                                            Background="{DynamicResource AccentBlue}"
                                             HorizontalAlignment="Left"
                                             Width="0" />
                                 </Border>
                             </StackPanel>
                         </Border>
 
-                        <Border Background="{StaticResource BgSurface}"
-                                BorderBrush="{StaticResource BorderSubtle}"
+                        <Border Background="{DynamicResource BgSurface}"
+                                BorderBrush="{DynamicResource BorderSubtle}"
                                 BorderThickness="1"
                                 CornerRadius="9"
                                 Padding="11,8,11,7"
@@ -692,16 +704,16 @@
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock Text="GPU" ToolTip="NVIDIA RTX 3050" Style="{StaticResource SectionLabelStyle}" />
                                         <TextBlock x:Name="GpuFanText"
-                                                   Text="— RPM"
-                                                   Foreground="{StaticResource TextSecondary}"
+                                                   Text="â€” RPM"
+                                                   Foreground="{DynamicResource TextSecondary}"
                                                    FontSize="10"
                                                    Typography.NumeralAlignment="Tabular"
                                                    Margin="0,2,0,0" />
                                     </StackPanel>
                                     <TextBlock x:Name="GpuTempText"
                                                Grid.Column="1"
-                                               Text="—°C"
-                                               Foreground="{StaticResource TextPrimary}"
+                                               Text="â€”Â°C"
+                                               Foreground="{DynamicResource TextPrimary}"
                                                FontSize="19"
                                                FontWeight="SemiBold"
                                                Typography.NumeralAlignment="Tabular"
@@ -709,13 +721,13 @@
                                 </Grid>
                                 <Border Height="2.5"
                                         CornerRadius="1.25"
-                                        Background="{StaticResource BgSunken}"
+                                        Background="{DynamicResource BgSunken}"
                                         Margin="0,6,0,0"
                                         ClipToBounds="True">
                                     <Border x:Name="GpuLoadBar"
                                             Height="2.5"
                                             CornerRadius="1.25"
-                                            Background="{StaticResource AccentEmerald}"
+                                            Background="{DynamicResource AccentEmerald}"
                                             HorizontalAlignment="Left"
                                             Width="0" />
                                 </Border>
@@ -724,8 +736,8 @@
                     </UniformGrid>
 
                     <!-- Battery Strip -->
-                    <Border Background="{StaticResource BgSurface}"
-                            BorderBrush="{StaticResource BorderSubtle}"
+                    <Border Background="{DynamicResource BgSurface}"
+                            BorderBrush="{DynamicResource BorderSubtle}"
                             BorderThickness="1"
                             CornerRadius="8"
                             Padding="10,5.5">
@@ -736,7 +748,7 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <Path Data="M 1 4 H 12 V 10 H 1 Z M 13.5 5.5 V 8.5"
-                                  Stroke="{StaticResource TextMuted}"
+                                  Stroke="{DynamicResource TextMuted}"
                                   StrokeThickness="1.3"
                                   StrokeLineJoin="Round"
                                   Width="15"
@@ -745,15 +757,15 @@
                                   VerticalAlignment="Center" />
                             <TextBlock x:Name="BatteryPowerText"
                                        Grid.Column="1"
-                                       Text="—"
-                                       Foreground="{StaticResource TextSecondary}"
+                                       Text="â€”"
+                                       Foreground="{DynamicResource TextSecondary}"
                                        FontSize="10.5"
                                        Typography.NumeralAlignment="Tabular"
                                        VerticalAlignment="Center" />
                             <TextBlock x:Name="BatteryHealthText"
                                        Grid.Column="2"
                                        Text=""
-                                       Foreground="{StaticResource TextMuted}"
+                                       Foreground="{DynamicResource TextMuted}"
                                        FontSize="10.5"
                                        Typography.NumeralAlignment="Tabular"
                                        VerticalAlignment="Center" />
@@ -767,7 +779,7 @@
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <Path Data="M 11 2 C 5.5 2 3 5.5 3 11 C 8.5 11 11 8.5 11 2 Z M 3 11 L 7 7"
-                                      Stroke="{StaticResource AccentEmerald}"
+                                      Stroke="{DynamicResource AccentEmerald}"
                                       StrokeThickness="1.4"
                                       StrokeLineJoin="Round"
                                       StrokeStartLineCap="Round"
@@ -778,8 +790,8 @@
                                 <TextBlock Text="Power Saving" FontSize="12" FontWeight="SemiBold" />
                             </StackPanel>
                             <TextBlock x:Name="MetaPowerSaving"
-                                       Text="75% · 60Hz"
-                                       Foreground="{StaticResource TextSecondary}"
+                                       Text="75% Â· 60Hz"
+                                       Foreground="{DynamicResource TextSecondary}"
                                        FontSize="10"
                                        Typography.NumeralAlignment="Tabular"
                                        Margin="20,2.5,0,0" />
@@ -790,7 +802,7 @@
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <Path Data="M 9.5 2.2 A 4.8 4.8 0 1 0 11.2 9.4 A 3.8 3.8 0 1 1 9.5 2.2 Z"
-                                      Stroke="{StaticResource AccentBlue}"
+                                      Stroke="{DynamicResource AccentBlue}"
                                       StrokeThickness="1.4"
                                       StrokeLineJoin="Round"
                                       Width="13"
@@ -799,8 +811,8 @@
                                 <TextBlock Text="Quiet" FontSize="12" FontWeight="SemiBold" />
                             </StackPanel>
                             <TextBlock x:Name="MetaQuiet"
-                                       Text="No boost · 144Hz"
-                                       Foreground="{StaticResource TextSecondary}"
+                                       Text="No boost Â· 144Hz"
+                                       Foreground="{DynamicResource TextSecondary}"
                                        FontSize="10"
                                        Typography.NumeralAlignment="Tabular"
                                        Margin="20,2.5,0,0" />
@@ -811,7 +823,7 @@
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <Path Data="M 3 2.5 L 11 6.5 L 3 10.5 Z"
-                                      Stroke="{StaticResource AccentAmber}"
+                                      Stroke="{DynamicResource AccentAmber}"
                                       StrokeThickness="1.4"
                                       StrokeLineJoin="Round"
                                       Width="13"
@@ -820,8 +832,8 @@
                                 <TextBlock Text="Entertainment" FontSize="12" FontWeight="SemiBold" />
                             </StackPanel>
                             <TextBlock x:Name="MetaEntertainment"
-                                       Text="Eff. boost · 144Hz"
-                                       Foreground="{StaticResource TextSecondary}"
+                                       Text="Eff. boost Â· 144Hz"
+                                       Foreground="{DynamicResource TextSecondary}"
                                        FontSize="10"
                                        Typography.NumeralAlignment="Tabular"
                                        Margin="20,2.5,0,0" />
@@ -832,7 +844,7 @@
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <Path Data="M 7.5 1.5 L 3 7.5 H 6.8 L 5.5 12 L 10.5 5.8 H 6.8 Z"
-                                      Stroke="{StaticResource AccentCoral}"
+                                      Stroke="{DynamicResource AccentCoral}"
                                       StrokeThickness="1.4"
                                       StrokeLineJoin="Round"
                                       Width="13"
@@ -841,8 +853,8 @@
                                 <TextBlock Text="Performance" FontSize="12" FontWeight="SemiBold" />
                             </StackPanel>
                             <TextBlock x:Name="MetaPerformance"
-                                       Text="Boost · 144Hz"
-                                       Foreground="{StaticResource TextSecondary}"
+                                       Text="Boost Â· 144Hz"
+                                       Foreground="{DynamicResource TextSecondary}"
                                        FontSize="10"
                                        Typography.NumeralAlignment="Tabular"
                                        Margin="20,2.5,0,0" />
@@ -851,8 +863,8 @@
                 </UniformGrid>
 
                 <!-- Quick Controls (1-Word Labels + Segmented Tracks) -->
-                <Border Background="{StaticResource BgSurface}"
-                        BorderBrush="{StaticResource BorderSubtle}"
+                <Border Background="{DynamicResource BgSurface}"
+                        BorderBrush="{DynamicResource BorderSubtle}"
                         BorderThickness="1"
                         CornerRadius="9"
                         Padding="11,8"
@@ -860,10 +872,10 @@
                     <StackPanel>
                         <Grid x:Name="FanQuickRow" Margin="0,0,0,7">
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="Fan" Foreground="{StaticResource TextSecondary}" FontSize="11.5" FontWeight="Medium" />
+                                <TextBlock Text="Fan" Foreground="{DynamicResource TextSecondary}" FontSize="11.5" FontWeight="Medium" />
                                 <TextBlock x:Name="ThermalOverrideBadge"
-                                           Text="≥88°C MAX"
-                                           Foreground="{StaticResource AccentCoral}"
+                                           Text="â‰¥88Â°C MAX"
+                                           Foreground="{DynamicResource AccentCoral}"
                                            FontSize="9"
                                            FontWeight="Bold"
                                            Visibility="Collapsed" />
@@ -878,14 +890,14 @@
                         </Grid>
 
                         <Grid Margin="0,0,0,7">
-                            <TextBlock Text="Display" Foreground="{StaticResource TextSecondary}" FontSize="11.5" FontWeight="Medium" VerticalAlignment="Center" />
+                            <TextBlock Text="Display" Foreground="{DynamicResource TextSecondary}" FontSize="11.5" FontWeight="Medium" VerticalAlignment="Center" />
                             <Border Style="{StaticResource SegmentedTrackStyle}" HorizontalAlignment="Right">
                                 <StackPanel x:Name="RefreshRatesPanel" Orientation="Horizontal" />
                             </Border>
                         </Grid>
 
                         <Grid x:Name="FlexiChargerRow">
-                            <TextBlock Text="Charge" Foreground="{StaticResource TextSecondary}" FontSize="11.5" FontWeight="Medium" VerticalAlignment="Center" />
+                            <TextBlock Text="Charge" Foreground="{DynamicResource TextSecondary}" FontSize="11.5" FontWeight="Medium" VerticalAlignment="Center" />
                             <Border Style="{StaticResource SegmentedTrackStyle}" HorizontalAlignment="Right">
                                 <StackPanel Orientation="Horizontal">
                                     <Button x:Name="BtnBattery80" Content="80%" Style="{StaticResource SegmentedItemStyle}" Typography.NumeralAlignment="Tabular" Click="FlexiCharger_Click" />
@@ -1008,8 +1020,8 @@
                 </UniformGrid>
 
                 <!-- Bottom-Docked Drawer Navigation -->
-                <Border Background="{StaticResource BgSunken}"
-                        BorderBrush="{StaticResource BorderSubtle}"
+                <Border Background="{DynamicResource BgSunken}"
+                        BorderBrush="{DynamicResource BorderSubtle}"
                         BorderThickness="1"
                         CornerRadius="8"
                         Padding="3"
@@ -1082,7 +1094,7 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock x:Name="StatusText"
                                Text=""
-                               Foreground="{StaticResource TextMuted}"
+                               Foreground="{DynamicResource TextMuted}"
                                FontSize="10"
                                TextTrimming="CharacterEllipsis"
                                VerticalAlignment="Center"

@@ -21,14 +21,25 @@ public sealed class ColorSpectrumPicker : FrameworkElement
     private const double MinValue = 0.15;
 
     private static readonly WriteableBitmap CachedSpectrum = BuildSpectrumBitmap(180, 60);
-    private static readonly Pen BorderPen = FreezePen(Color.FromRgb(34, 42, 55), 1.0);
+    private static readonly Pen DarkBorderPen = FreezePen(Color.FromRgb(34, 42, 55), 1.0);
+    private static readonly Pen LightBorderPen = FreezePen(Color.FromRgb(203, 213, 225), 1.0);
     private static readonly Pen ReticleOuterPen = FreezePen(Color.FromRgb(11, 14, 19), 2.4);
     private static readonly Pen ReticleInnerPen = FreezePen(Colors.White, 1.5);
 
     private double _hueDeg = 278.0;
     private double _sat = 1.0;
     private double _val = 0.78;
+    private bool _isDark = true;
     private DragMode _drag = DragMode.None;
+
+    private Pen BorderPen => _isDark ? DarkBorderPen : LightBorderPen;
+
+    public void SetDarkTheme(bool isDark)
+    {
+        if (_isDark == isDark) return;
+        _isDark = isDark;
+        InvalidateVisual();
+    }
 
     private enum DragMode { None, Spectrum, ValueBar }
 

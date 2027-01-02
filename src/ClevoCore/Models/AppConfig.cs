@@ -28,6 +28,12 @@ public enum KeyboardEffectSpeed
     Fast = 2,
 }
 
+public enum AppTheme
+{
+    Dark = 0,
+    Light = 1,
+}
+
 public enum CpuBoostMode
 {
     Disabled = 0,
@@ -96,6 +102,7 @@ public sealed class AppConfig
 
     public bool EnableGlobalHotkey { get; set; } = true;
     public bool ShowOsd { get; set; } = true;
+    public AppTheme Theme { get; set; } = AppTheme.Dark;
     // Win32 RegisterHotKey modifiers: Alt=1, Ctrl=2, Shift=4. Default: Ctrl+Alt+P (3, 0x50).
     public uint HotkeyModifiers { get; set; } = HotkeyModCtrl | HotkeyModAlt;
     public uint HotkeyVirtualKey { get; set; } = 0x50;
@@ -173,6 +180,7 @@ public sealed class AppConfig
         if (!Enum.IsDefined(FanMode)) FanMode = FanMode.Auto;
         if (!Enum.IsDefined(KeyboardMode)) KeyboardMode = KeyboardLightingMode.Static;
         if (!Enum.IsDefined(KeyboardSpeed)) KeyboardSpeed = KeyboardEffectSpeed.Medium;
+        if (!Enum.IsDefined(Theme)) Theme = AppTheme.Dark;
         FanOffsetPercent = Math.Clamp(FanOffsetPercent, 0, 100);
 
         CustomCpuCurve = FanSafetyGuard.SanitizeCurve(CustomCpuCurve);
