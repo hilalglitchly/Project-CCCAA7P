@@ -175,12 +175,11 @@ public partial class PopupWindow : Window
             FlexiChargerRow.Visibility = showFlexi ? Visibility.Visible : Visibility.Collapsed;
             FlexiCustomCard.Visibility = showFlexi ? Visibility.Visible : Visibility.Collapsed;
 
-            ActiveProfileBadge.Text = AppConfig.GetDisplayName(activeId);
             foreach (var (id, tile) in _tiles)
             {
                 tile.Tag = id == activeId ? GetActiveProfileTag(id) : null;
                 ProfileSettings s = config.GetProfile(id);
-                tile.ToolTip = $"{AppConfig.GetDisplayName(id)} · {FormatProfileMeta(s)}";
+                tile.ToolTip = FormatProfileMeta(s);
             }
 
             // Quick Fan mode buttons & Fan Increment offset
@@ -213,7 +212,8 @@ public partial class PopupWindow : Window
             FlexiStopSlider.Value = config.FlexiCustomStopPercent;
             FlexiStartText.Text = $"{config.FlexiCustomStartPercent}%";
             FlexiStopText.Text = $"{config.FlexiCustomStopPercent}%";
-            BtnBatteryCustom.ToolTip = $"Charge limit: Custom ({config.FlexiCustomStartPercent}–{config.FlexiCustomStopPercent}%)";
+            BtnBatteryCustom.Content = $"{config.FlexiCustomStartPercent}-{config.FlexiCustomStopPercent}%";
+            BtnBatteryCustom.ToolTip = $"Custom charge limit ({config.FlexiCustomStartPercent}–{config.FlexiCustomStopPercent}%)";
 
             // Drawer: Settings & Custom Hotkey
             BtnThemeDark.Tag = config.Theme == AppTheme.Dark ? "Active" : null;
@@ -585,10 +585,8 @@ public partial class PopupWindow : Window
         {
             var btn = new Button
             {
-                Content = $"{hz}",
+                Content = $"{hz} Hz",
                 Style = itemStyle,
-                Padding = new Thickness(10, 4, 10, 4),
-                ToolTip = $"{hz} Hz",
                 Tag = hz == selectedHz ? "Active" : null,
             };
             System.Windows.Automation.AutomationProperties.SetName(btn, $"Set refresh rate to {hz} Hz");
