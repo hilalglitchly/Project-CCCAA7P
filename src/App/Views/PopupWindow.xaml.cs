@@ -52,7 +52,7 @@ public partial class PopupWindow : Window
     private Brush GpuBarBrush => EcOkBrush;
 
     private readonly App _app;
-    private readonly Dictionary<PowerProfileId, (Button Tile, TextBlock Meta)> _tiles;
+    private readonly Dictionary<PowerProfileId, Button> _tiles;
     private readonly Button[] _kbLevelButtons;
     private readonly (Button Button, int Seconds)[] _kbSleepButtons;
 
@@ -81,12 +81,12 @@ public partial class PopupWindow : Window
 
         InitializeComponent();
 
-        _tiles = new Dictionary<PowerProfileId, (Button, TextBlock)>
+        _tiles = new Dictionary<PowerProfileId, Button>
         {
-            [PowerProfileId.PowerSaving] = (BtnPowerSaving, MetaPowerSaving),
-            [PowerProfileId.Quiet] = (BtnQuiet, MetaQuiet),
-            [PowerProfileId.Entertainment] = (BtnEntertainment, MetaEntertainment),
-            [PowerProfileId.Performance] = (BtnPerformance, MetaPerformance),
+            [PowerProfileId.PowerSaving] = BtnPowerSaving,
+            [PowerProfileId.Quiet] = BtnQuiet,
+            [PowerProfileId.Entertainment] = BtnEntertainment,
+            [PowerProfileId.Performance] = BtnPerformance,
         };
 
         _kbLevelButtons = [BtnKb0, BtnKb1, BtnKb2, BtnKb3, BtnKb4];
@@ -175,11 +175,12 @@ public partial class PopupWindow : Window
             FlexiChargerRow.Visibility = showFlexi ? Visibility.Visible : Visibility.Collapsed;
             FlexiCustomCard.Visibility = showFlexi ? Visibility.Visible : Visibility.Collapsed;
 
-            foreach (var (id, (tile, meta)) in _tiles)
+            ActiveProfileBadge.Text = AppConfig.GetDisplayName(activeId);
+            foreach (var (id, tile) in _tiles)
             {
                 tile.Tag = id == activeId ? GetActiveProfileTag(id) : null;
                 ProfileSettings s = config.GetProfile(id);
-                meta.Text = FormatProfileMeta(s);
+                tile.ToolTip = $"{AppConfig.GetDisplayName(id)} · {FormatProfileMeta(s)}";
             }
 
             // Quick Fan mode buttons & Fan Increment offset
@@ -212,7 +213,7 @@ public partial class PopupWindow : Window
             FlexiStopSlider.Value = config.FlexiCustomStopPercent;
             FlexiStartText.Text = $"{config.FlexiCustomStartPercent}%";
             FlexiStopText.Text = $"{config.FlexiCustomStopPercent}%";
-            BtnBatteryCustom.Content = $"{config.FlexiCustomStartPercent}-{config.FlexiCustomStopPercent}%";
+            BtnBatteryCustom.ToolTip = $"Charge limit: Custom ({config.FlexiCustomStartPercent}–{config.FlexiCustomStopPercent}%)";
 
             // Drawer: Settings & Custom Hotkey
             BtnThemeDark.Tag = config.Theme == AppTheme.Dark ? "Active" : null;
@@ -240,6 +241,9 @@ public partial class PopupWindow : Window
             if (statusMessage is not null)
             {
                 StatusText.Text = statusMessage;
+                StatusText.Visibility = string.IsNullOrWhiteSpace(statusMessage)
+                    ? Visibility.Collapsed
+                    : Visibility.Visible;
             }
 
             if (IsVisible)
@@ -581,10 +585,13 @@ public partial class PopupWindow : Window
         {
             var btn = new Button
             {
-                Content = $"{hz} Hz",
+                Content = $"{hz}",
                 Style = itemStyle,
+                Padding = new Thickness(10, 4, 10, 4),
+                ToolTip = $"{hz} Hz",
                 Tag = hz == selectedHz ? "Active" : null,
             };
+            System.Windows.Automation.AutomationProperties.SetName(btn, $"Set refresh rate to {hz} Hz");
             Typography.SetNumeralAlignment(btn, FontNumeralAlignment.Tabular);
             int capturedHz = hz;
             btn.Click += (_, _) =>
@@ -599,7 +606,7 @@ public partial class PopupWindow : Window
     private void ProfileButton_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button btn) return;
-        foreach (var (id, (tile, _)) in _tiles)
+        foreach (var (id, tile) in _tiles)
         {
             if (ReferenceEquals(tile, btn))
             {
@@ -640,6 +647,7 @@ public partial class PopupWindow : Window
         _draftGpuCurve = gpu;
         RefreshFanChartView();
         StatusText.Text = $"{preset} preset loaded";
+        StatusText.Visibility = Visibility.Visible;
     }
 
     private void ResetCurve_Click(object sender, RoutedEventArgs e)
