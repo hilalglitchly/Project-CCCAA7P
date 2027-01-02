@@ -137,8 +137,7 @@ public partial class PopupWindow : Window
             bool ecAvailable = _app.DchuBackend is { IsAvailable: true };
 
             EcStatusDot.Fill = ecAvailable ? EcOkBrush : EcOfflineBrush;
-            EcStatusDot.ToolTip = ecAvailable ? "EC DCHU Connected" : (_app.DchuInitError ?? "EC Unavailable");
-            SubtitleText.Text = ecAvailable ? "Aspire A715-59G • EC Connected" : "Windows Mode (EC Unavailable)";
+            EcStatusDot.ToolTip = ecAvailable ? "Aspire A715-59G • EC Connected" : (_app.DchuInitError ?? "EC Unavailable");
             RefreshBadge.Text = display.CurrentHz > 0 ? $"{display.CurrentHz} Hz" : "— Hz";
 
             FanQuickRow.Visibility = ecAvailable ? Visibility.Visible : Visibility.Collapsed;
@@ -153,7 +152,7 @@ public partial class PopupWindow : Window
             {
                 tile.Tag = id == activeId ? GetActiveProfileTag(id) : null;
                 ProfileSettings s = config.GetProfile(id);
-                meta.Text = $"{ShortBoost(s.BoostMode)} • {s.MaxCpuPercent}% • {s.RefreshRateHz}Hz";
+                meta.Text = FormatProfileMeta(s);
             }
 
             // Quick Fan mode buttons & Fan Increment offset
@@ -168,7 +167,7 @@ public partial class PopupWindow : Window
             RebuildRefreshButtons(display.SupportedRates, activeSettings.RefreshRateHz);
 
             // Drawer: Power overrides & Custom FlexiCharger
-            OverridesHeader.Text = $"{AppConfig.GetDisplayName(activeId).ToUpperInvariant()} CPU OVERRIDES";
+            OverridesHeader.Text = $"{AppConfig.GetDisplayName(activeId)} · CPU";
             for (int i = 0; i < BoostCombo.Items.Count; i++)
             {
                 if (BoostCombo.Items[i] is BoostChoice c && c.Mode == activeSettings.BoostMode)
@@ -190,7 +189,7 @@ public partial class PopupWindow : Window
 
             // Drawer: Settings & Custom Hotkey
             AutoSwitchCheckBox.IsChecked = config.AutoSwitchAcDc;
-            AcDcSummaryText.Text = $"AC: {ShortName(config.LastAcProfile)} | DC: {ShortName(config.LastDcProfile)}";
+            AcDcSummaryText.Text = $"{ShortName(config.LastAcProfile)} / {ShortName(config.LastDcProfile)}";
             ShowOsdCheckBox.IsChecked = config.ShowOsd;
             AutoStartCheckBox.IsChecked = _autoStartEnabled;
             HotkeyEnabledCheckBox.IsChecked = config.EnableGlobalHotkey;
@@ -209,7 +208,7 @@ public partial class PopupWindow : Window
             ApplyDrawerVisibility();
             RefreshTelemetryOnly();
 
-            if (!string.IsNullOrEmpty(statusMessage))
+            if (statusMessage is not null)
             {
                 StatusText.Text = statusMessage;
             }
@@ -274,7 +273,7 @@ public partial class PopupWindow : Window
         BtnPrefNum.Tag = locks.NumLockOn ? "Active" : null;
         BtnPrefScr.Tag = locks.ScrollLockOn ? "Active" : null;
 
-        CpuHeaderText.Text = _app.LastCpuUsagePercent >= 0 ? $"CPU • {_app.LastCpuUsagePercent}%" : "CPU";
+        CpuHeaderText.Text = _app.LastCpuUsagePercent >= 0 ? $"CPU · {_app.LastCpuUsagePercent}%" : "CPU";
 
         // Battery wattage, ETA, & health bar
         if (_app.LastBatteryTelemetry is BatteryTelemetry bat && bat.Present)
@@ -285,28 +284,28 @@ public partial class PopupWindow : Window
                 string eta = SystemTelemetry.FormatRemainingTime(bat.RemainingMinutes);
                 double draw = Math.Abs(bat.RateWatts);
                 rateStr = string.IsNullOrEmpty(eta)
-                    ? $"Battery • -{draw:0.0} W"
-                    : $"Battery • -{draw:0.0} W • ~{eta} left";
+                    ? $"-{draw:0.0} W"
+                    : $"-{draw:0.0} W · {eta}";
             }
             else if (bat.IsCharging && bat.RateWatts > 0.1)
             {
-                rateStr = $"AC Charging • +{bat.RateWatts:0.0} W";
+                rateStr = $"Charging · +{bat.RateWatts:0.0} W";
             }
             else if (bat.IsOnAc)
             {
-                rateStr = $"AC • Holding ({Math.Abs(bat.RateWatts):0.0} W)";
+                rateStr = $"AC · {Math.Abs(bat.RateWatts):0.0} W";
             }
             else
             {
-                rateStr = $"Battery {bat.Percent}%";
+                rateStr = $"{bat.Percent}%";
             }
 
             BatteryPowerText.Text = rateStr;
-            BatteryHealthText.Text = bat.HealthPercent is double h ? $"Health {h:0.0}%" : "";
+            BatteryHealthText.Text = bat.HealthPercent is double h ? $"Health {h:0}%" : "";
         }
         else
         {
-            BatteryPowerText.Text = power.IsOnAc ? "AC Power" : "Battery";
+            BatteryPowerText.Text = power.IsOnAc ? "AC" : "Battery";
             BatteryHealthText.Text = "";
         }
 
@@ -317,7 +316,7 @@ public partial class PopupWindow : Window
 
         CpuTempText.Text = $"{ec.CpuTempC}°C";
         CpuTempText.Foreground = GetTempBrush(ec.CpuTempC);
-        CpuFanText.Text = $"Fan {ec.CpuFanRpm} RPM • {ec.CpuFanDutyPercent}%";
+        CpuFanText.Text = $"{ec.CpuFanRpm} RPM · {ec.CpuFanDutyPercent}%";
         UpdateThermalBar(CpuLoadBar, ec.CpuTempC, CpuBarBrush);
 
         int? safeGpuTemp = GpuTelemetry.GetSafeGpuTempC(ec, _app.LastGpuPowerState);
@@ -325,21 +324,21 @@ public partial class PopupWindow : Window
         {
             GpuTempText.Text = "Sleep";
             GpuTempText.Foreground = SleepBrush;
-            GpuFanText.Text = $"D3 • {ec.GpuFanRpm} RPM";
+            GpuFanText.Text = ec.GpuFanRpm > 0 ? $"D3 · {ec.GpuFanRpm} RPM" : "D3";
             GpuLoadBar.Width = 0;
         }
         else if (safeGpuTemp is int gpuC)
         {
             GpuTempText.Text = $"{gpuC}°C";
             GpuTempText.Foreground = GetTempBrush(gpuC);
-            GpuFanText.Text = $"Fan {ec.GpuFanRpm} RPM • {ec.GpuFanDutyPercent}%";
+            GpuFanText.Text = $"{ec.GpuFanRpm} RPM · {ec.GpuFanDutyPercent}%";
             UpdateThermalBar(GpuLoadBar, gpuC, GpuBarBrush);
         }
         else
         {
             GpuTempText.Text = "Idle";
             GpuTempText.Foreground = SleepBrush;
-            GpuFanText.Text = $"Fan {ec.GpuFanRpm} RPM • {ec.GpuFanDutyPercent}%";
+            GpuFanText.Text = $"{ec.GpuFanRpm} RPM · {ec.GpuFanDutyPercent}%";
             GpuLoadBar.Width = 0;
         }
 
@@ -347,7 +346,7 @@ public partial class PopupWindow : Window
         {
             int liveTemp = _editingGpuCurve ? (safeGpuTemp ?? 0) : ec.CpuTempC;
             FanCurveChart.SetLiveTemp(liveTemp);
-            CurveLiveTempLabel.Text = liveTemp > 0 ? $"Live: {liveTemp}°C" : "Live: Sleep";
+            CurveLiveTempLabel.Text = liveTemp > 0 ? $"{liveTemp}°C" : "Sleep";
         }
     }
 
@@ -481,8 +480,7 @@ public partial class PopupWindow : Window
 
     private void UpdateCurveSummaryText(FanCurvePoint[] curve)
     {
-        string target = _editingGpuCurve ? "GPU" : "CPU";
-        CurveSummaryText.Text = $"{target}: P1 {curve[1].TempC}°C→{curve[1].DutyPercent}% • P2 {curve[2].TempC}°C→{curve[2].DutyPercent}%  (Safety ≥60°C: 30% | ≥88°C: 100%)";
+        CurveSummaryText.Text = $"{curve[1].TempC}°/{curve[1].DutyPercent}% · {curve[2].TempC}°/{curve[2].DutyPercent}%";
     }
 
     private void OnFanCurveChartChanged(FanCurvePoint[] updated)
@@ -527,10 +525,10 @@ public partial class PopupWindow : Window
 
         DrawerTitleText.Text = _activeDrawer switch
         {
-            DrawerTab.Fans => "FANS + INTERACTIVE CURVE",
-            DrawerTab.Power => "CPU OVERRIDES + BATTERY LIMIT",
-            DrawerTab.Keyboard => "KEYBOARD BACKLIGHT",
-            DrawerTab.Settings => "SETTINGS + HOTKEY",
+            DrawerTab.Fans => "Fans",
+            DrawerTab.Power => "Power",
+            DrawerTab.Keyboard => "Lighting",
+            DrawerTab.Settings => "Settings",
             _ => string.Empty,
         };
     }
@@ -612,7 +610,7 @@ public partial class PopupWindow : Window
         _draftCpuCurve = cpu;
         _draftGpuCurve = gpu;
         RefreshFanChartView();
-        StatusText.Text = $"{preset} fan curve loaded — click Apply Curve to EC.";
+        StatusText.Text = $"{preset} preset loaded";
     }
 
     private void ResetCurve_Click(object sender, RoutedEventArgs e)
@@ -920,9 +918,9 @@ public partial class PopupWindow : Window
 
         _isRecordingHotkey = true;
         _app.PauseGlobalHotkey(true);
-        BtnRecordHotkey.Content = "Press shortcut... (Esc cancels)";
+        BtnRecordHotkey.Content = "Press shortcut… (Esc cancels)";
         BtnRecordHotkey.Tag = "Active";
-        HotkeyHintText.Text = "Hold Ctrl, Alt, or Shift + press A-Z, 0-9, or F1-F12...";
+        HotkeyHintText.Visibility = Visibility.Collapsed;
     }
 
     private void ResetHotkey_Click(object sender, RoutedEventArgs e)
@@ -937,7 +935,8 @@ public partial class PopupWindow : Window
         _app.PauseGlobalHotkey(false);
         BtnRecordHotkey.Content = AppConfig.FormatHotkey(_app.Config.HotkeyModifiers, _app.Config.HotkeyVirtualKey);
         BtnRecordHotkey.Tag = _app.Config.EnableGlobalHotkey ? "Active" : null;
-        HotkeyHintText.Text = "Click button then press Ctrl/Alt/Shift + A-Z, 0-9, or F1-F12.";
+        HotkeyHintText.Text = "";
+        HotkeyHintText.Visibility = Visibility.Collapsed;
     }
 
     private void AutoStartCheckBox_Changed(object sender, RoutedEventArgs e)
@@ -985,13 +984,15 @@ public partial class PopupWindow : Window
             uint vk = (uint)KeyInterop.VirtualKeyFromKey(key);
             if (!AppConfig.IsValidHotkey(mods, vk))
             {
-                HotkeyHintText.Text = "Must include Ctrl, Alt, or Shift + A-Z, 0-9, or F1-F12.";
+                HotkeyHintText.Text = "Use Ctrl, Alt, or Shift + A–Z, 0–9, or F1–F12.";
+                HotkeyHintText.Visibility = Visibility.Visible;
                 return;
             }
 
             _isRecordingHotkey = false;
+            HotkeyHintText.Text = "";
+            HotkeyHintText.Visibility = Visibility.Collapsed;
             _app.SetHotkeyConfig(true, mods, vk);
-            HotkeyHintText.Text = "Shortcut saved and active.";
             return;
         }
 
@@ -1061,13 +1062,21 @@ public partial class PopupWindow : Window
         return freezable;
     }
 
+    private static string FormatProfileMeta(ProfileSettings s)
+    {
+        string boost = ShortBoost(s.BoostMode);
+        return s.MaxCpuPercent < 100
+            ? $"{boost} · {s.MaxCpuPercent}% · {s.RefreshRateHz}Hz"
+            : $"{boost} · {s.RefreshRateHz}Hz";
+    }
+
     private static string ShortBoost(CpuBoostMode mode) => mode switch
     {
-        CpuBoostMode.Disabled => "Boost Off",
-        CpuBoostMode.Enabled => "Boost On",
+        CpuBoostMode.Disabled => "No boost",
+        CpuBoostMode.Enabled => "Boost",
         CpuBoostMode.Aggressive => "Aggr.",
-        CpuBoostMode.EfficientEnabled => "Eff. On",
-        CpuBoostMode.EfficientAggressive => "Eff. Aggr.",
+        CpuBoostMode.EfficientEnabled => "Eff. boost",
+        CpuBoostMode.EfficientAggressive => "Eff. aggr.",
         _ => $"B{(int)mode}",
     };
 

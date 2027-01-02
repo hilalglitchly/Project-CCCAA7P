@@ -24,10 +24,10 @@
             <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
-        <!-- Collapsible Side Drawer (Cooler Secondary Obsidian Panel) -->
+        <!-- Collapsible Side Drawer -->
         <Border x:Name="DrawerBorder"
                 Grid.Column="0"
-                Width="342"
+                Width="332"
                 Margin="0,0,10,0"
                 Background="{StaticResource BgDrawer}"
                 BorderBrush="{StaticResource BorderShell}"
@@ -39,11 +39,11 @@
                 Visibility="Collapsed">
             <StackPanel>
                 <!-- Drawer Header -->
-                <Grid Margin="0,0,0,12">
+                <Grid Margin="0,0,0,11">
                     <TextBlock x:Name="DrawerTitleText"
-                               Text="FANS + CURVE"
+                               Text="Fans"
                                Foreground="{StaticResource TextPrimary}"
-                               FontSize="12"
+                               FontSize="13"
                                FontWeight="SemiBold"
                                VerticalAlignment="Center" />
                     <Button Style="{StaticResource GhostButtonStyle}"
@@ -62,28 +62,27 @@
                     </Button>
                 </Grid>
 
-                <!-- Drawer Tab 1: Interactive Fan Curve + Increment -->
+                <!-- Drawer Tab 1: Fan Curve + Offset -->
                 <StackPanel x:Name="DrawerFansPanel" Visibility="Collapsed">
                     <Grid Margin="0,0,0,8">
                         <Border Style="{StaticResource SegmentedTrackStyle}" HorizontalAlignment="Left">
                             <StackPanel Orientation="Horizontal">
-                                <Button x:Name="BtnCurveCpu" Content="CPU Fan" Style="{StaticResource SegmentedItemStyle}" Padding="10,4" FontSize="11" Click="CurveTarget_Click" />
-                                <Button x:Name="BtnCurveGpu" Content="GPU Fan" Style="{StaticResource SegmentedItemStyle}" Padding="10,4" FontSize="11" Click="CurveTarget_Click" />
+                                <Button x:Name="BtnCurveCpu" Content="CPU" Style="{StaticResource SegmentedItemStyle}" Padding="11,4" FontSize="11" Click="CurveTarget_Click" />
+                                <Button x:Name="BtnCurveGpu" Content="GPU" Style="{StaticResource SegmentedItemStyle}" Padding="11,4" FontSize="11" Click="CurveTarget_Click" />
                             </StackPanel>
                         </Border>
                         <TextBlock x:Name="CurveLiveTempLabel"
-                                   Text="Live: —°C"
+                                   Text="—°C"
                                    Foreground="{StaticResource TextSecondary}"
-                                   FontSize="11"
+                                   FontSize="11.5"
                                    FontWeight="SemiBold"
                                    Typography.NumeralAlignment="Tabular"
                                    HorizontalAlignment="Right"
                                    VerticalAlignment="Center" />
                     </Grid>
 
-                    <!-- Quick 1-click Fan Curve Presets -->
                     <Grid Margin="0,0,0,8">
-                        <TextBlock Text="CURVE PRESET" Style="{StaticResource SectionLabelStyle}" />
+                        <TextBlock Text="Preset" Foreground="{StaticResource TextSecondary}" FontSize="11" VerticalAlignment="Center" />
                         <Border Style="{StaticResource SegmentedTrackStyle}" HorizontalAlignment="Right">
                             <StackPanel Orientation="Horizontal">
                                 <Button x:Name="BtnFanPresetSilent" Content="Silent" Style="{StaticResource SegmentedItemStyle}" Padding="9,3.5" FontSize="10.5" Click="FanPreset_Click" />
@@ -98,48 +97,46 @@
                             BorderThickness="1"
                             CornerRadius="9"
                             Padding="6"
-                            Margin="0,0,0,8">
+                            Margin="0,0,0,8"
+                            ToolTip="Drag P1/P2 nodes. Safety floor: ≥60°C min 30%, ≥88°C forces 100%.">
                         <views:FanCurveCanvas x:Name="FanCurveChart" Height="178" />
                     </Border>
 
-                    <TextBlock x:Name="CurveSummaryText"
-                               Text="Drag P1 / P2 nodes • Safety: ≥60°C min 30%, ≥88°C forced 100%"
-                               Foreground="{StaticResource TextMuted}"
-                               FontSize="10"
-                               Typography.NumeralAlignment="Tabular"
-                               TextWrapping="Wrap"
-                               Margin="2,0,2,10" />
-
                     <Grid Margin="0,0,0,12">
-                        <Button Content="Reset Curve" Style="{StaticResource GhostButtonStyle}" HorizontalAlignment="Left" Click="ResetCurve_Click" />
-                        <Button Content="Apply Curve to EC"
-                                Style="{StaticResource PrimaryButtonStyle}"
-                                HorizontalAlignment="Right"
-                                Click="ApplyCurve_Click" />
+                        <TextBlock x:Name="CurveSummaryText"
+                                   Text=""
+                                   Foreground="{StaticResource TextMuted}"
+                                   FontSize="10"
+                                   Typography.NumeralAlignment="Tabular"
+                                   VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Content="Reset" Style="{StaticResource GhostButtonStyle}" Margin="0,0,6,0" Click="ResetCurve_Click" />
+                            <Button Content="Apply" Style="{StaticResource PrimaryButtonStyle}" Click="ApplyCurve_Click" />
+                        </StackPanel>
                     </Grid>
 
-                    <!-- Fan Speed Increment / Offset (%) -->
+                    <!-- Fan Offset (%) -->
                     <Border Background="{StaticResource BgSurface}"
                             BorderBrush="{StaticResource BorderSubtle}"
                             BorderThickness="1"
                             CornerRadius="9"
                             Padding="11,9">
                         <StackPanel>
-                            <Grid Margin="0,0,0,6">
-                                <TextBlock Text="FAN INCREMENT (OFFSET)" Style="{StaticResource SectionLabelStyle}" />
+                            <Grid Margin="0,0,0,5">
+                                <TextBlock Text="Offset" Foreground="{StaticResource TextSecondary}" FontSize="11.5" FontWeight="Medium" VerticalAlignment="Center" />
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <Button Content="-5%" Style="{StaticResource GhostButtonStyle}" Padding="6,2" FontSize="10.5" Click="FanOffsetStep_Click" Tag="-5" />
+                                    <Button Content="-5" Style="{StaticResource GhostButtonStyle}" Padding="6,2" FontSize="10.5" Click="FanOffsetStep_Click" Tag="-5" />
                                     <TextBlock x:Name="FanOffsetValueText"
                                                Text="+0%"
                                                Foreground="{StaticResource AccentBlue}"
-                                               FontSize="12"
+                                               FontSize="11.5"
                                                FontWeight="SemiBold"
                                                Typography.NumeralAlignment="Tabular"
                                                MinWidth="34"
                                                TextAlignment="Center"
-                                               Margin="4,0"
+                                               Margin="3,0"
                                                VerticalAlignment="Center" />
-                                    <Button Content="+5%" Style="{StaticResource GhostButtonStyle}" Padding="6,2" FontSize="10.5" Click="FanOffsetStep_Click" Tag="5" />
+                                    <Button Content="+5" Style="{StaticResource GhostButtonStyle}" Padding="6,2" FontSize="10.5" Click="FanOffsetStep_Click" Tag="5" />
                                 </StackPanel>
                             </Grid>
                             <Slider x:Name="FanOffsetSlider"
@@ -147,7 +144,7 @@
                                     Maximum="100"
                                     TickFrequency="5"
                                     IsSnapToTickEnabled="True"
-                                    AutomationProperties.Name="Fan speed increment percent"
+                                    AutomationProperties.Name="Fan speed offset percent"
                                     ValueChanged="FanOffsetSlider_ValueChanged"
                                     Thumb.DragCompleted="FanOffsetSlider_Commit"
                                     PreviewMouseLeftButtonUp="FanOffsetSlider_MouseUp"
@@ -156,7 +153,7 @@
                     </Border>
                 </StackPanel>
 
-                <!-- Drawer Tab 2: CPU Overrides & Custom FlexiCharger -->
+                <!-- Drawer Tab 2: CPU Overrides & Charge Limit -->
                 <StackPanel x:Name="DrawerPowerPanel" Visibility="Collapsed">
                     <Border Background="{StaticResource BgSurface}"
                             BorderBrush="{StaticResource BorderSubtle}"
@@ -167,8 +164,11 @@
                         <StackPanel>
                             <Grid Margin="0,0,0,10">
                                 <TextBlock x:Name="OverridesHeader"
-                                           Text="QUIET CPU OVERRIDES"
-                                           Style="{StaticResource SectionLabelStyle}" />
+                                           Text="Quiet · CPU"
+                                           Foreground="{StaticResource TextPrimary}"
+                                           FontSize="11.5"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center" />
                                 <Button Content="Reset"
                                         Style="{StaticResource GhostButtonStyle}"
                                         HorizontalAlignment="Right"
@@ -178,10 +178,10 @@
 
                             <Grid Margin="0,0,0,10">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="74" />
+                                    <ColumnDefinition Width="54" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="CPU Boost" Foreground="{StaticResource TextSecondary}" FontSize="11.5" VerticalAlignment="Center" />
+                                <TextBlock Text="Boost" Foreground="{StaticResource TextSecondary}" FontSize="11.5" VerticalAlignment="Center" />
                                 <ComboBox x:Name="BoostCombo"
                                           Grid.Column="1"
                                           Style="{StaticResource DarkComboBoxStyle}"
@@ -191,11 +191,11 @@
 
                             <Grid Margin="0,0,0,8">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="74" />
+                                    <ColumnDefinition Width="54" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="38" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="CPU Min" Foreground="{StaticResource TextSecondary}" FontSize="11.5" VerticalAlignment="Center" />
+                                <TextBlock Text="Min" Foreground="{StaticResource TextSecondary}" FontSize="11.5" VerticalAlignment="Center" />
                                 <Slider x:Name="MinCpuSlider"
                                         Grid.Column="1"
                                         Minimum="5"
@@ -220,11 +220,11 @@
 
                             <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="74" />
+                                    <ColumnDefinition Width="54" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="38" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="CPU Max" Foreground="{StaticResource TextSecondary}" FontSize="11.5" VerticalAlignment="Center" />
+                                <TextBlock Text="Max" Foreground="{StaticResource TextSecondary}" FontSize="11.5" VerticalAlignment="Center" />
                                 <Slider x:Name="MaxCpuSlider"
                                         Grid.Column="1"
                                         Minimum="5"
@@ -249,7 +249,7 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Custom FlexiCharger Threshold -->
+                    <!-- Custom Battery Charge Limit -->
                     <Border x:Name="FlexiCustomCard"
                             Background="{StaticResource BgSurface}"
                             BorderBrush="{StaticResource BorderSubtle}"
@@ -257,17 +257,19 @@
                             CornerRadius="9"
                             Padding="12,10">
                         <StackPanel>
-                            <TextBlock Text="CUSTOM BATTERY CHARGE LIMIT"
-                                       Style="{StaticResource SectionLabelStyle}"
+                            <TextBlock Text="Charge Limit"
+                                       Foreground="{StaticResource TextPrimary}"
+                                       FontSize="11.5"
+                                       FontWeight="SemiBold"
                                        Margin="0,0,0,10" />
 
                             <Grid Margin="0,0,0,8">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="74" />
+                                    <ColumnDefinition Width="54" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="38" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Start Below" Foreground="{StaticResource TextSecondary}" FontSize="11.5" VerticalAlignment="Center" />
+                                <TextBlock Text="Start" Foreground="{StaticResource TextSecondary}" FontSize="11.5" VerticalAlignment="Center" />
                                 <Slider x:Name="FlexiStartSlider"
                                         Grid.Column="1"
                                         Minimum="40"
@@ -289,11 +291,11 @@
 
                             <Grid Margin="0,0,0,10">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="74" />
+                                    <ColumnDefinition Width="54" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="38" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Stop At" Foreground="{StaticResource TextSecondary}" FontSize="11.5" VerticalAlignment="Center" />
+                                <TextBlock Text="Stop" Foreground="{StaticResource TextSecondary}" FontSize="11.5" VerticalAlignment="Center" />
                                 <Slider x:Name="FlexiStopSlider"
                                         Grid.Column="1"
                                         Minimum="50"
@@ -313,7 +315,7 @@
                                            VerticalAlignment="Center" />
                             </Grid>
 
-                            <Button Content="Apply Charge Limit"
+                            <Button Content="Apply"
                                     Style="{StaticResource PrimaryButtonStyle}"
                                     HorizontalAlignment="Right"
                                     Click="ApplyCustomFlexi_Click" />
@@ -321,7 +323,7 @@
                     </Border>
                 </StackPanel>
 
-                <!-- Drawer Tab 3: Keyboard Lighting (Modes + Spectrum + Swatches + Sleep Timer) -->
+                <!-- Drawer Tab 3: Keyboard Lighting -->
                 <StackPanel x:Name="DrawerKeyboardPanel" Visibility="Collapsed">
                     <Border Background="{StaticResource BgSurface}"
                             BorderBrush="{StaticResource BorderSubtle}"
@@ -331,7 +333,7 @@
                             Margin="0,0,0,10">
                         <StackPanel>
                             <Grid Margin="0,0,0,8">
-                                <TextBlock Text="BRIGHTNESS" Style="{StaticResource SectionLabelStyle}" />
+                                <TextBlock Text="Level" Foreground="{StaticResource TextSecondary}" FontSize="11" VerticalAlignment="Center" />
                                 <Border Style="{StaticResource SegmentedTrackStyle}" HorizontalAlignment="Right">
                                     <StackPanel Orientation="Horizontal">
                                         <Button x:Name="BtnKb0" Content="Off" Style="{StaticResource SegmentedItemStyle}" Padding="8,3" FontSize="10.5" Click="KbLevel_Click" />
@@ -343,22 +345,20 @@
                                 </Border>
                             </Grid>
 
-                            <!-- Lighting Mode (Fn + / cycles) -->
-                            <Grid Margin="0,0,0,8">
-                                <TextBlock Text="MODE (Fn+/)" Style="{StaticResource SectionLabelStyle}" />
+                            <Grid Margin="0,0,0,8" ToolTip="Cycle lighting mode with Fn + /">
+                                <TextBlock Text="Mode" Foreground="{StaticResource TextSecondary}" FontSize="11" VerticalAlignment="Center" />
                                 <Border Style="{StaticResource SegmentedTrackStyle}" HorizontalAlignment="Right">
                                     <StackPanel Orientation="Horizontal">
-                                        <Button x:Name="BtnKbModeStatic" Content="Static" Style="{StaticResource SegmentedItemStyle}" Padding="7,3" FontSize="10" Click="KbMode_Click" />
-                                        <Button x:Name="BtnKbModeBreathe" Content="Breathe" Style="{StaticResource SegmentedItemStyle}" Padding="7,3" FontSize="10" Click="KbMode_Click" />
-                                        <Button x:Name="BtnKbModeRainbow" Content="Rainbow" Style="{StaticResource SegmentedItemStyle}" Padding="7,3" FontSize="10" Click="KbMode_Click" />
-                                        <Button x:Name="BtnKbModeAmbient" Content="Ambient" Style="{StaticResource SegmentedItemStyle}" Padding="7,3" FontSize="10" Click="KbMode_Click" />
+                                        <Button x:Name="BtnKbModeStatic" Content="Static" Style="{StaticResource SegmentedItemStyle}" Padding="7.5,3" FontSize="10" Click="KbMode_Click" />
+                                        <Button x:Name="BtnKbModeBreathe" Content="Breathe" Style="{StaticResource SegmentedItemStyle}" Padding="7.5,3" FontSize="10" Click="KbMode_Click" />
+                                        <Button x:Name="BtnKbModeRainbow" Content="Rainbow" Style="{StaticResource SegmentedItemStyle}" Padding="7.5,3" FontSize="10" Click="KbMode_Click" />
+                                        <Button x:Name="BtnKbModeAmbient" Content="Ambient" Style="{StaticResource SegmentedItemStyle}" Padding="7.5,3" FontSize="10" Click="KbMode_Click" />
                                     </StackPanel>
                                 </Border>
                             </Grid>
 
-                            <!-- Effect Speed (Breathe / Rainbow) -->
                             <Grid x:Name="KbSpeedRow" Margin="0,0,0,9">
-                                <TextBlock Text="SPEED" Style="{StaticResource SectionLabelStyle}" />
+                                <TextBlock Text="Speed" Foreground="{StaticResource TextSecondary}" FontSize="11" VerticalAlignment="Center" />
                                 <Border Style="{StaticResource SegmentedTrackStyle}" HorizontalAlignment="Right">
                                     <StackPanel Orientation="Horizontal">
                                         <Button x:Name="BtnKbSpeedSlow" Content="Slow" Style="{StaticResource SegmentedItemStyle}" Padding="9,3" FontSize="10" Click="KbSpeed_Click" />
@@ -368,10 +368,8 @@
                                 </Border>
                             </Grid>
 
-                            <!-- Native WPF Hue/Saturation Spectrum + Brightness Bar -->
-                            <views:ColorSpectrumPicker x:Name="KbSpectrumPicker" Height="96" Margin="0,0,0,8" />
+                            <views:ColorSpectrumPicker x:Name="KbSpectrumPicker" Height="94" Margin="0,0,0,8" />
 
-                            <!-- Live Color Preview + Editable Hex (#RRGGBB) + Save -->
                             <Grid Margin="0,0,0,8">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <Border x:Name="KbColorPreview"
@@ -392,16 +390,15 @@
                                              KeyDown="KbHexInput_KeyDown"
                                              LostFocus="KbHexInput_LostFocus" />
                                 </StackPanel>
-                                <Button Content="+ Save Color"
+                                <Button Content="+ Save"
                                         Style="{StaticResource GhostButtonStyle}"
                                         HorizontalAlignment="Right"
                                         Padding="8,4"
                                         FontSize="10.5"
-                                        ToolTip="Save current color to My Colors"
+                                        ToolTip="Save current color"
                                         Click="SaveCustomColor_Click" />
                             </Grid>
 
-                            <!-- 12 Curated Preset Swatches -->
                             <UniformGrid Columns="12" Margin="0,0,0,8">
                                 <Button Style="{StaticResource ColorSwatchButtonStyle}" ToolTip="White (#FFFFFF)" Background="#FFFFFF" Tag="#FFFFFF" Click="KbColorPreset_Click" />
                                 <Button Style="{StaticResource ColorSwatchButtonStyle}" ToolTip="Warm White (#FFE4B5)" Background="#FFE4B5" Tag="#FFE4B5" Click="KbColorPreset_Click" />
@@ -417,22 +414,21 @@
                                 <Button Style="{StaticResource ColorSwatchButtonStyle}" ToolTip="Purple (#7F00C8)" Background="#7F00C8" Tag="#7F00C8" Click="KbColorPreset_Click" />
                             </UniformGrid>
 
-                            <!-- 6 Saved "My Colors" Slots -->
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="MY COLORS"
-                                           Style="{StaticResource SectionLabelStyle}"
-                                           FontSize="9.5"
+                                <TextBlock Text="Saved"
+                                           Foreground="{StaticResource TextMuted}"
+                                           FontSize="10"
+                                           VerticalAlignment="Center"
                                            Margin="0,0,8,0" />
                                 <UniformGrid x:Name="MyColorsGrid" Grid.Column="1" Columns="6" />
                             </Grid>
                         </StackPanel>
                     </Border>
 
-                    <!-- Keyboard LED Sleep Timer & Boot Backlight -->
                     <Border Background="{StaticResource BgSurface}"
                             BorderBrush="{StaticResource BorderSubtle}"
                             BorderThickness="1"
@@ -440,14 +436,14 @@
                             Padding="11,10">
                         <StackPanel>
                             <Grid Margin="0,0,0,10">
-                                <TextBlock Text="IDLE SLEEP" Style="{StaticResource SectionLabelStyle}" />
+                                <TextBlock Text="Sleep" Foreground="{StaticResource TextSecondary}" FontSize="11" VerticalAlignment="Center" />
                                 <Border Style="{StaticResource SegmentedTrackStyle}" HorizontalAlignment="Right">
                                     <StackPanel x:Name="KbSleepPanel" Orientation="Horizontal">
-                                        <Button x:Name="BtnSleep0" Content="Never" Tag="0" Style="{StaticResource SegmentedItemStyle}" Padding="7.5,3" FontSize="10" Click="KbSleep_Click" />
-                                        <Button x:Name="BtnSleep15" Content="15s" Tag="15" Style="{StaticResource SegmentedItemStyle}" Padding="7.5,3" FontSize="10" Click="KbSleep_Click" />
-                                        <Button x:Name="BtnSleep30" Content="30s" Tag="30" Style="{StaticResource SegmentedItemStyle}" Padding="7.5,3" FontSize="10" Click="KbSleep_Click" />
-                                        <Button x:Name="BtnSleep60" Content="1m" Tag="60" Style="{StaticResource SegmentedItemStyle}" Padding="7.5,3" FontSize="10" Click="KbSleep_Click" />
-                                        <Button x:Name="BtnSleep300" Content="5m" Tag="300" Style="{StaticResource SegmentedItemStyle}" Padding="7.5,3" FontSize="10" Click="KbSleep_Click" />
+                                        <Button x:Name="BtnSleep0" Content="Off" Tag="0" Style="{StaticResource SegmentedItemStyle}" Padding="8,3" FontSize="10" Click="KbSleep_Click" />
+                                        <Button x:Name="BtnSleep15" Content="15s" Tag="15" Style="{StaticResource SegmentedItemStyle}" Padding="8,3" FontSize="10" Click="KbSleep_Click" />
+                                        <Button x:Name="BtnSleep30" Content="30s" Tag="30" Style="{StaticResource SegmentedItemStyle}" Padding="8,3" FontSize="10" Click="KbSleep_Click" />
+                                        <Button x:Name="BtnSleep60" Content="1m" Tag="60" Style="{StaticResource SegmentedItemStyle}" Padding="8,3" FontSize="10" Click="KbSleep_Click" />
+                                        <Button x:Name="BtnSleep300" Content="5m" Tag="300" Style="{StaticResource SegmentedItemStyle}" Padding="8,3" FontSize="10" Click="KbSleep_Click" />
                                     </StackPanel>
                                 </Border>
                             </Grid>
@@ -456,21 +452,21 @@
 
                             <CheckBox x:Name="KbBootCheckBox"
                                       Style="{StaticResource DarkCheckBoxStyle}"
-                                      Content="Enable backlight on laptop boot"
+                                      Content="On at boot"
                                       Margin="0,0,0,8"
                                       Checked="KbBootCheckBox_Changed"
                                       Unchecked="KbBootCheckBox_Changed" />
 
                             <CheckBox x:Name="KbPauseBatteryCheckBox"
                                       Style="{StaticResource DarkCheckBoxStyle}"
-                                      Content="Pause RGB effects on battery"
+                                      Content="Pause on battery"
                                       Checked="KbPauseBatteryCheckBox_Changed"
                                       Unchecked="KbPauseBatteryCheckBox_Changed" />
                         </StackPanel>
                     </Border>
                 </StackPanel>
 
-                <!-- Drawer Tab 4: Settings & Custom Hotkey Recorder -->
+                <!-- Drawer Tab 4: Settings -->
                 <StackPanel x:Name="DrawerSettingsPanel" Visibility="Collapsed">
                     <Border Background="{StaticResource BgSurface}"
                             BorderBrush="{StaticResource BorderSubtle}"
@@ -479,8 +475,6 @@
                             Padding="12,10"
                             Margin="0,0,0,10">
                         <StackPanel>
-                            <TextBlock Text="BEHAVIOR" Style="{StaticResource SectionLabelStyle}" Margin="0,0,0,10" />
-
                             <Grid Margin="0,0,0,9">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -488,33 +482,34 @@
                                 </Grid.ColumnDefinitions>
                                 <CheckBox x:Name="AutoSwitchCheckBox"
                                           Style="{StaticResource DarkCheckBoxStyle}"
-                                          Content="AC / Battery auto-switch"
+                                          Content="AC/DC auto-switch"
                                           Checked="AutoSwitchCheckBox_Changed"
                                           Unchecked="AutoSwitchCheckBox_Changed" />
                                 <TextBlock x:Name="AcDcSummaryText"
                                            Grid.Column="1"
-                                           Text="AC: Quiet | DC: Saving"
+                                           Text="Quiet / Saving"
                                            Foreground="{StaticResource TextMuted}"
-                                           FontSize="9.5"
+                                           FontSize="10"
                                            VerticalAlignment="Center" />
                             </Grid>
 
                             <CheckBox x:Name="ShowOsdCheckBox"
                                       Style="{StaticResource DarkCheckBoxStyle}"
-                                      Content="Show minimal on-screen HUD"
+                                      Content="On-screen HUD"
                                       Margin="0,0,0,9"
                                       Checked="ShowOsdCheckBox_Changed"
                                       Unchecked="ShowOsdCheckBox_Changed" />
 
                             <CheckBox x:Name="AutoStartCheckBox"
                                       Style="{StaticResource DarkCheckBoxStyle}"
-                                      Content="Start minimized on login (Task Scheduler)"
+                                      Content="Launch at login"
+                                      ToolTip="Start minimized via Task Scheduler"
                                       Checked="AutoStartCheckBox_Changed"
                                       Unchecked="AutoStartCheckBox_Changed" />
                         </StackPanel>
                     </Border>
 
-                    <!-- Custom Hotkey -->
+                    <!-- Profile Cycle Hotkey -->
                     <Border Background="{StaticResource BgSurface}"
                             BorderBrush="{StaticResource BorderSubtle}"
                             BorderThickness="1"
@@ -524,7 +519,7 @@
                             <Grid Margin="0,0,0,9">
                                 <CheckBox x:Name="HotkeyEnabledCheckBox"
                                           Style="{StaticResource DarkCheckBoxStyle}"
-                                          Content="Global cycle-profile hotkey"
+                                          Content="Profile hotkey"
                                           Checked="HotkeyEnabledCheckBox_Changed"
                                           Unchecked="HotkeyEnabledCheckBox_Changed" />
                                 <Button Content="Reset"
@@ -539,13 +534,15 @@
                                     Style="{StaticResource PillButtonStyle}"
                                     HorizontalAlignment="Stretch"
                                     Padding="10,7"
+                                    ToolTip="Click, then press Ctrl/Alt/Shift + key"
                                     Click="RecordHotkey_Click" />
 
                             <TextBlock x:Name="HotkeyHintText"
-                                       Text="Click button then press Ctrl/Alt/Shift + A-Z, 0-9, or F1-F12."
-                                       Foreground="{StaticResource TextMuted}"
+                                       Text=""
+                                       Foreground="{StaticResource AccentAmber}"
                                        FontSize="10"
-                                       Margin="2,7,0,0"
+                                       Margin="2,6,0,0"
+                                       Visibility="Collapsed"
                                        TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
@@ -553,43 +550,36 @@
             </StackPanel>
         </Border>
 
-        <!-- Main Compact Tray Control Shell -->
+        <!-- Compact Main Tray Control Panel -->
         <Border x:Name="MainShellBorder"
                 Grid.Column="1"
-                Width="380"
+                Width="368"
                 Background="{StaticResource BgRoot}"
                 BorderBrush="{StaticResource BorderShell}"
                 BorderThickness="1"
                 CornerRadius="12"
-                Padding="14,13,14,12"
+                Padding="13,12,13,10"
                 VerticalAlignment="Bottom"
                 Effect="{StaticResource WindowShadow}">
             <StackPanel>
-                <!-- Header -->
-                <Grid Margin="0,0,0,12">
+                <!-- Header (Single-Line, Zero Subtitle Bloat) -->
+                <Grid Margin="0,0,0,11">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <StackPanel VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="Project CCCAA7P"
-                                       Foreground="{StaticResource TextPrimary}"
-                                       FontSize="14"
-                                       FontWeight="SemiBold" />
-                            <Ellipse x:Name="EcStatusDot"
-                                     Width="7"
-                                     Height="7"
-                                     Fill="{StaticResource AccentEmerald}"
-                                     Margin="7,1,0,0"
-                                     ToolTip="EC DCHU Connected" />
-                        </StackPanel>
-                        <TextBlock x:Name="SubtitleText"
-                                   Text="Aspire A715-59G • EC Connected"
-                                   Foreground="{StaticResource TextMuted}"
-                                   FontSize="10"
-                                   Margin="0,1,0,0" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="CCCAA7P"
+                                   Foreground="{StaticResource TextPrimary}"
+                                   FontSize="13.5"
+                                   FontWeight="SemiBold" />
+                        <Ellipse x:Name="EcStatusDot"
+                                 Width="7"
+                                 Height="7"
+                                 Fill="{StaticResource AccentEmerald}"
+                                 Margin="7,1,0,0"
+                                 ToolTip="Aspire A715-59G • EC Connected" />
                     </StackPanel>
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
@@ -599,10 +589,10 @@
                                 BorderBrush="{StaticResource BorderSubtle}"
                                 BorderThickness="1"
                                 CornerRadius="6"
-                                Padding="7,3.5"
+                                Padding="6.5,3"
                                 Margin="0,0,5,0">
                             <TextBlock x:Name="FanStatusBadgeText"
-                                       Text="Fan Max"
+                                       Text="Max"
                                        Foreground="{StaticResource AccentCoral}"
                                        FontSize="10.5"
                                        FontWeight="SemiBold"
@@ -612,7 +602,7 @@
                                 BorderBrush="{StaticResource BorderSubtle}"
                                 BorderThickness="1"
                                 CornerRadius="6"
-                                Padding="7,3.5"
+                                Padding="6.5,3"
                                 Margin="0,0,5,0">
                             <TextBlock x:Name="PowerSourceBadge"
                                        Text="AC"
@@ -625,7 +615,7 @@
                                 BorderBrush="{StaticResource BorderSubtle}"
                                 BorderThickness="1"
                                 CornerRadius="6"
-                                Padding="7,3.5">
+                                Padding="6.5,3">
                             <TextBlock x:Name="RefreshBadge"
                                        Text="144 Hz"
                                        Foreground="{StaticResource AccentBlue}"
@@ -636,15 +626,14 @@
                     </StackPanel>
                 </Grid>
 
-                <!-- Telemetry Instrument Cluster (CPU + GPU + Power Strip) -->
-                <StackPanel x:Name="TelemetryPanel" Margin="0,0,0,12">
+                <!-- Telemetry Cluster -->
+                <StackPanel x:Name="TelemetryPanel" Margin="0,0,0,10">
                     <UniformGrid Columns="2" Margin="0,0,0,6">
-                        <!-- CPU Instrument Card -->
                         <Border Background="{StaticResource BgSurface}"
                                 BorderBrush="{StaticResource BorderSubtle}"
                                 BorderThickness="1"
                                 CornerRadius="9"
-                                Padding="11,9,11,8"
+                                Padding="11,8,11,7"
                                 Margin="0,0,3.5,0">
                             <StackPanel>
                                 <Grid>
@@ -658,7 +647,7 @@
                                                    Style="{StaticResource SectionLabelStyle}"
                                                    Typography.NumeralAlignment="Tabular" />
                                         <TextBlock x:Name="CpuFanText"
-                                                   Text="Fan — RPM"
+                                                   Text="— RPM"
                                                    Foreground="{StaticResource TextSecondary}"
                                                    FontSize="10"
                                                    Typography.NumeralAlignment="Tabular"
@@ -673,11 +662,10 @@
                                                Typography.NumeralAlignment="Tabular"
                                                VerticalAlignment="Center" />
                                 </Grid>
-                                <!-- Subtle 2px Thermal Hairline Meter -->
                                 <Border Height="2.5"
                                         CornerRadius="1.25"
                                         Background="{StaticResource BgSunken}"
-                                        Margin="0,7,0,0"
+                                        Margin="0,6,0,0"
                                         ClipToBounds="True">
                                     <Border x:Name="CpuLoadBar"
                                             Height="2.5"
@@ -689,12 +677,11 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- GPU Instrument Card -->
                         <Border Background="{StaticResource BgSurface}"
                                 BorderBrush="{StaticResource BorderSubtle}"
                                 BorderThickness="1"
                                 CornerRadius="9"
-                                Padding="11,9,11,8"
+                                Padding="11,8,11,7"
                                 Margin="3.5,0,0,0">
                             <StackPanel>
                                 <Grid>
@@ -703,9 +690,9 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="RTX 3050" Style="{StaticResource SectionLabelStyle}" />
+                                        <TextBlock Text="GPU" ToolTip="NVIDIA RTX 3050" Style="{StaticResource SectionLabelStyle}" />
                                         <TextBlock x:Name="GpuFanText"
-                                                   Text="Fan — RPM"
+                                                   Text="— RPM"
                                                    Foreground="{StaticResource TextSecondary}"
                                                    FontSize="10"
                                                    Typography.NumeralAlignment="Tabular"
@@ -720,11 +707,10 @@
                                                Typography.NumeralAlignment="Tabular"
                                                VerticalAlignment="Center" />
                                 </Grid>
-                                <!-- Subtle 2px Thermal Hairline Meter -->
                                 <Border Height="2.5"
                                         CornerRadius="1.25"
                                         Background="{StaticResource BgSunken}"
-                                        Margin="0,7,0,0"
+                                        Margin="0,6,0,0"
                                         ClipToBounds="True">
                                     <Border x:Name="GpuLoadBar"
                                             Height="2.5"
@@ -737,12 +723,12 @@
                         </Border>
                     </UniformGrid>
 
-                    <!-- Battery Power & Health Strip -->
+                    <!-- Battery Strip -->
                     <Border Background="{StaticResource BgSurface}"
                             BorderBrush="{StaticResource BorderSubtle}"
                             BorderThickness="1"
                             CornerRadius="8"
-                            Padding="10,6">
+                            Padding="10,5.5">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
@@ -759,14 +745,14 @@
                                   VerticalAlignment="Center" />
                             <TextBlock x:Name="BatteryPowerText"
                                        Grid.Column="1"
-                                       Text="Battery telemetry loading..."
+                                       Text="—"
                                        Foreground="{StaticResource TextSecondary}"
                                        FontSize="10.5"
                                        Typography.NumeralAlignment="Tabular"
                                        VerticalAlignment="Center" />
                             <TextBlock x:Name="BatteryHealthText"
                                        Grid.Column="2"
-                                       Text="Health —%"
+                                       Text=""
                                        Foreground="{StaticResource TextMuted}"
                                        FontSize="10.5"
                                        Typography.NumeralAlignment="Tabular"
@@ -775,12 +761,8 @@
                     </Border>
                 </StackPanel>
 
-                <!-- 4 Unified Power Profiles -->
-                <TextBlock Text="POWER PROFILE"
-                           Style="{StaticResource SectionLabelStyle}"
-                           Margin="2,0,0,6" />
-
-                <UniformGrid Columns="2" Margin="0,0,0,12">
+                <!-- 4 Power Profiles (No Kicker) -->
+                <UniformGrid Columns="2" Margin="0,0,0,10">
                     <Button x:Name="BtnPowerSaving" Style="{StaticResource ProfileTileStyle}" Margin="0,0,3.5,6" Click="ProfileButton_Click">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -796,11 +778,11 @@
                                 <TextBlock Text="Power Saving" FontSize="12" FontWeight="SemiBold" />
                             </StackPanel>
                             <TextBlock x:Name="MetaPowerSaving"
-                                       Text="Boost Off • 75% • 60Hz"
+                                       Text="75% · 60Hz"
                                        Foreground="{StaticResource TextSecondary}"
                                        FontSize="10"
                                        Typography.NumeralAlignment="Tabular"
-                                       Margin="20,3,0,0" />
+                                       Margin="20,2.5,0,0" />
                         </StackPanel>
                     </Button>
 
@@ -817,11 +799,11 @@
                                 <TextBlock Text="Quiet" FontSize="12" FontWeight="SemiBold" />
                             </StackPanel>
                             <TextBlock x:Name="MetaQuiet"
-                                       Text="Boost Off • 100% • 144Hz"
+                                       Text="No boost · 144Hz"
                                        Foreground="{StaticResource TextSecondary}"
                                        FontSize="10"
                                        Typography.NumeralAlignment="Tabular"
-                                       Margin="20,3,0,0" />
+                                       Margin="20,2.5,0,0" />
                         </StackPanel>
                     </Button>
 
@@ -838,11 +820,11 @@
                                 <TextBlock Text="Entertainment" FontSize="12" FontWeight="SemiBold" />
                             </StackPanel>
                             <TextBlock x:Name="MetaEntertainment"
-                                       Text="Eff. On • 100% • 144Hz"
+                                       Text="Eff. boost · 144Hz"
                                        Foreground="{StaticResource TextSecondary}"
                                        FontSize="10"
                                        Typography.NumeralAlignment="Tabular"
-                                       Margin="20,3,0,0" />
+                                       Margin="20,2.5,0,0" />
                         </StackPanel>
                     </Button>
 
@@ -859,29 +841,28 @@
                                 <TextBlock Text="Performance" FontSize="12" FontWeight="SemiBold" />
                             </StackPanel>
                             <TextBlock x:Name="MetaPerformance"
-                                       Text="Boost On • 100% • 144Hz"
+                                       Text="Boost · 144Hz"
                                        Foreground="{StaticResource TextSecondary}"
                                        FontSize="10"
                                        Typography.NumeralAlignment="Tabular"
-                                       Margin="20,3,0,0" />
+                                       Margin="20,2.5,0,0" />
                         </StackPanel>
                     </Button>
                 </UniformGrid>
 
-                <!-- Quick Controls (Segmented Hardware Tracks) -->
+                <!-- Quick Controls (1-Word Labels + Segmented Tracks) -->
                 <Border Background="{StaticResource BgSurface}"
                         BorderBrush="{StaticResource BorderSubtle}"
                         BorderThickness="1"
                         CornerRadius="9"
-                        Padding="11,9"
-                        Margin="0,0,0,12">
+                        Padding="11,8"
+                        Margin="0,0,0,10">
                     <StackPanel>
-                        <!-- Fan Mode -->
-                        <Grid x:Name="FanQuickRow" Margin="0,0,0,8">
+                        <Grid x:Name="FanQuickRow" Margin="0,0,0,7">
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="Fan Mode" Foreground="{StaticResource TextSecondary}" FontSize="11.5" FontWeight="Medium" />
+                                <TextBlock Text="Fan" Foreground="{StaticResource TextSecondary}" FontSize="11.5" FontWeight="Medium" />
                                 <TextBlock x:Name="ThermalOverrideBadge"
-                                           Text="THERMAL OVERRIDE ≥88°C"
+                                           Text="≥88°C MAX"
                                            Foreground="{StaticResource AccentCoral}"
                                            FontSize="9"
                                            FontWeight="Bold"
@@ -896,17 +877,15 @@
                             </Border>
                         </Grid>
 
-                        <!-- Refresh Rate -->
-                        <Grid Margin="0,0,0,8">
-                            <TextBlock Text="Refresh Rate" Foreground="{StaticResource TextSecondary}" FontSize="11.5" FontWeight="Medium" VerticalAlignment="Center" />
+                        <Grid Margin="0,0,0,7">
+                            <TextBlock Text="Display" Foreground="{StaticResource TextSecondary}" FontSize="11.5" FontWeight="Medium" VerticalAlignment="Center" />
                             <Border Style="{StaticResource SegmentedTrackStyle}" HorizontalAlignment="Right">
                                 <StackPanel x:Name="RefreshRatesPanel" Orientation="Horizontal" />
                             </Border>
                         </Grid>
 
-                        <!-- FlexiCharger Quick Row -->
                         <Grid x:Name="FlexiChargerRow">
-                            <TextBlock Text="Charge Limit" Foreground="{StaticResource TextSecondary}" FontSize="11.5" FontWeight="Medium" VerticalAlignment="Center" />
+                            <TextBlock Text="Charge" Foreground="{StaticResource TextSecondary}" FontSize="11.5" FontWeight="Medium" VerticalAlignment="Center" />
                             <Border Style="{StaticResource SegmentedTrackStyle}" HorizontalAlignment="Right">
                                 <StackPanel Orientation="Horizontal">
                                     <Button x:Name="BtnBattery80" Content="80%" Style="{StaticResource SegmentedItemStyle}" Typography.NumeralAlignment="Tabular" Click="FlexiCharger_Click" />
@@ -918,16 +897,12 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Hardware & Lock Toggles (3x2 Vector Grid with Status LEDs) -->
-                <TextBlock Text="HARDWARE TOGGLES"
-                           Style="{StaticResource SectionLabelStyle}"
-                           Margin="2,0,0,6" />
-
-                <UniformGrid Columns="3" Margin="-2.5,0,-2.5,12">
+                <!-- Hardware Toggles (No Kicker, Concise 1-Word Labels) -->
+                <UniformGrid Columns="3" Margin="-2.5,0,-2.5,10">
                     <Button x:Name="BtnPrefWinLock"
                             Style="{StaticResource ToggleTileStyle}"
                             Margin="2.5"
-                            ToolTip="Lock/unlock Windows key (via signed HKKbdFltr)"
+                            ToolTip="Win Key Lock"
                             Click="PrefWinLock_Click">
                         <StackPanel HorizontalAlignment="Center">
                             <Path Data="M 1.5 2 L 6 1.5 V 6 H 1.5 Z M 7.2 1.4 L 12.5 0.8 V 6 H 7.2 Z M 1.5 7.2 H 6 V 11.7 L 1.5 11.2 Z M 7.2 7.2 H 12.5 V 12.4 L 7.2 11.8 Z"
@@ -937,14 +912,14 @@
                                   Width="14"
                                   Height="14"
                                   HorizontalAlignment="Center" />
-                            <TextBlock Text="Win Lock" FontSize="10" FontWeight="SemiBold" Margin="0,4,0,0" HorizontalAlignment="Center" />
+                            <TextBlock Text="Win" FontSize="10" FontWeight="SemiBold" Margin="0,3.5,0,0" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
 
                     <Button x:Name="BtnPrefTouchpad"
                             Style="{StaticResource ToggleTileStyle}"
                             Margin="2.5"
-                            ToolTip="Enable/disable Precision Touchpad (Fn+F1)"
+                            ToolTip="Touchpad (Fn+F1)"
                             Click="PrefTouchpad_Click">
                         <StackPanel HorizontalAlignment="Center">
                             <Path Data="M 1 2 H 13 V 12 H 1 Z M 1 8.8 H 13 M 7 8.8 V 12"
@@ -954,14 +929,14 @@
                                   Width="14"
                                   Height="14"
                                   HorizontalAlignment="Center" />
-                            <TextBlock Text="Touchpad" FontSize="10" FontWeight="SemiBold" Margin="0,4,0,0" HorizontalAlignment="Center" />
+                            <TextBlock Text="Touchpad" FontSize="10" FontWeight="SemiBold" Margin="0,3.5,0,0" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
 
                     <Button x:Name="BtnPrefCamera"
                             Style="{StaticResource ToggleTileStyle}"
                             Margin="2.5"
-                            ToolTip="Power on/off hardware webcam (Fn+F10)"
+                            ToolTip="Camera (Fn+F10)"
                             Click="PrefCamera_Click">
                         <StackPanel HorizontalAlignment="Center">
                             <Path Data="M 1 4 H 4 L 5.2 2.2 H 8.8 L 10 4 H 13 V 11.5 H 1 Z M 7 5.5 A 2.2 2.2 0 1 0 7 9.9 A 2.2 2.2 0 1 0 7 5.5 Z"
@@ -971,14 +946,14 @@
                                   Width="14"
                                   Height="14"
                                   HorizontalAlignment="Center" />
-                            <TextBlock Text="Camera" FontSize="10" FontWeight="SemiBold" Margin="0,4,0,0" HorizontalAlignment="Center" />
+                            <TextBlock Text="Camera" FontSize="10" FontWeight="SemiBold" Margin="0,3.5,0,0" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
 
                     <Button x:Name="BtnPrefCaps"
                             Style="{StaticResource ToggleTileStyle}"
                             Margin="2.5"
-                            ToolTip="Toggle Caps Lock"
+                            ToolTip="Caps Lock"
                             Click="PrefKeyLock_Click">
                         <StackPanel HorizontalAlignment="Center">
                             <Path Data="M 7 2 L 2.5 7 H 5 V 10 H 9 V 7 H 11.5 Z M 4.5 12 H 9.5"
@@ -990,14 +965,14 @@
                                   Width="14"
                                   Height="14"
                                   HorizontalAlignment="Center" />
-                            <TextBlock Text="Caps Lock" FontSize="10" FontWeight="SemiBold" Margin="0,4,0,0" HorizontalAlignment="Center" />
+                            <TextBlock Text="Caps" FontSize="10" FontWeight="SemiBold" Margin="0,3.5,0,0" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
 
                     <Button x:Name="BtnPrefNum"
                             Style="{StaticResource ToggleTileStyle}"
                             Margin="2.5"
-                            ToolTip="Toggle Num Lock"
+                            ToolTip="Num Lock"
                             Click="PrefKeyLock_Click">
                         <StackPanel HorizontalAlignment="Center">
                             <Path Data="M 4.5 2 L 3.5 12 M 10.5 2 L 9.5 12 M 2 5 H 12 M 1.5 9 H 11.5"
@@ -1008,14 +983,14 @@
                                   Width="14"
                                   Height="14"
                                   HorizontalAlignment="Center" />
-                            <TextBlock Text="Num Lock" FontSize="10" FontWeight="SemiBold" Margin="0,4,0,0" HorizontalAlignment="Center" />
+                            <TextBlock Text="Num" FontSize="10" FontWeight="SemiBold" Margin="0,3.5,0,0" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
 
                     <Button x:Name="BtnPrefScr"
                             Style="{StaticResource ToggleTileStyle}"
                             Margin="2.5"
-                            ToolTip="Toggle Scroll Lock"
+                            ToolTip="Scroll Lock"
                             Click="PrefKeyLock_Click">
                         <StackPanel HorizontalAlignment="Center">
                             <Path Data="M 7 1.8 V 12.2 M 4.5 4.2 L 7 1.8 L 9.5 4.2 M 4.5 9.8 L 7 12.2 L 9.5 9.8"
@@ -1027,18 +1002,18 @@
                                   Width="14"
                                   Height="14"
                                   HorizontalAlignment="Center" />
-                            <TextBlock Text="Scr Lock" FontSize="10" FontWeight="SemiBold" Margin="0,4,0,0" HorizontalAlignment="Center" />
+                            <TextBlock Text="Scroll" FontSize="10" FontWeight="SemiBold" Margin="0,3.5,0,0" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
                 </UniformGrid>
 
-                <!-- Recessed Bottom-Docked Drawer Navigation Bar -->
+                <!-- Bottom-Docked Drawer Navigation -->
                 <Border Background="{StaticResource BgSunken}"
                         BorderBrush="{StaticResource BorderSubtle}"
                         BorderThickness="1"
                         CornerRadius="8"
                         Padding="3"
-                        Margin="0,0,0,9">
+                        Margin="0,0,0,6">
                     <UniformGrid Columns="4">
                         <Button x:Name="BtnNavFans" Style="{StaticResource DrawerTabStyle}" Click="DrawerNav_Click">
                             <StackPanel HorizontalAlignment="Center">
@@ -1099,14 +1074,14 @@
                     </UniformGrid>
                 </Border>
 
-                <!-- Footer -->
+                <!-- Minimal Footer (Status Only When Active/Error) -->
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock x:Name="StatusText"
-                               Text="Ready"
+                               Text=""
                                Foreground="{StaticResource TextMuted}"
                                FontSize="10"
                                TextTrimming="CharacterEllipsis"
@@ -1115,7 +1090,7 @@
                     <Button Grid.Column="1"
                             Content="Quit"
                             Style="{StaticResource GhostButtonStyle}"
-                            Padding="8,3"
+                            Padding="8,2.5"
                             FontSize="10.5"
                             Click="Quit_Click" />
                 </Grid>

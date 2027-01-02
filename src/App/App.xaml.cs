@@ -265,14 +265,14 @@ public partial class App : System.Windows.Application
     {
         Config.AutoSwitchAcDc = enabled;
         TrySaveConfig();
-        _popup?.RefreshView(enabled ? "AC/DC auto-switch enabled." : "AC/DC auto-switch disabled.");
+        _popup?.RefreshView("");
     }
 
     public void SetShowOsd(bool enabled)
     {
         Config.ShowOsd = enabled;
         TrySaveConfig();
-        _popup?.RefreshView(enabled ? "Profile OSD enabled." : "Profile OSD disabled.");
+        _popup?.RefreshView("");
     }
 
     public void PauseGlobalHotkey(bool paused)
@@ -302,9 +302,7 @@ public partial class App : System.Windows.Application
 
         bool ok = _hotkey?.Configure(enabled, modifiers, virtualKey) ?? true;
         string combo = AppConfig.FormatHotkey(modifiers, virtualKey);
-        string msg = enabled
-            ? (ok ? $"Hotkey active: {combo}" : $"{combo} is already registered by another app.")
-            : "Global hotkey disabled.";
+        string msg = enabled && !ok ? $"{combo} already in use" : "";
         _popup?.RefreshView(msg);
         return ok;
     }
@@ -348,7 +346,7 @@ public partial class App : System.Windows.Application
 
             UpdatePollingTimerState();
             RefreshTrayState();
-            _popup?.RefreshView($"Fan mode set to {mode}.");
+            _popup?.RefreshView("");
         }
         catch (Exception ex)
         {
@@ -383,7 +381,7 @@ public partial class App : System.Windows.Application
                 TrySaveConfig();
             }
             RefreshTrayState();
-            _popup?.RefreshView(clamped > 0 ? $"Fan increment set to +{clamped}%." : "Fan increment reset to 0%.");
+            _popup?.RefreshView(clamped > 0 ? $"Fan offset +{clamped}%" : "");
         }
         catch (Exception ex)
         {
@@ -399,7 +397,7 @@ public partial class App : System.Windows.Application
             Config.KeyboardBootEnabled = enabled;
             TrySaveConfig();
             DchuBackend.SetKeyboardBootEnabled(enabled);
-            _popup?.RefreshView(enabled ? "KB backlight on boot: Enabled." : "KB backlight on boot: Disabled.");
+            _popup?.RefreshView("");
         }
         catch (Exception ex)
         {
@@ -416,10 +414,7 @@ public partial class App : System.Windows.Application
         }
 
         bool ok = PreferenceManager.ToggleWinKeyLock();
-        string msg = ok
-            ? (PreferenceManager.IsWinKeyLocked ? "Win Key locked (HKKbdFltr)." : "Win Key unlocked.")
-            : "Failed to toggle Win Key Lock.";
-        _popup?.RefreshView(msg);
+        _popup?.RefreshView(ok ? "" : "Win Key Lock failed");
     }
 
     public void ToggleTouchpad()
@@ -435,8 +430,7 @@ public partial class App : System.Windows.Application
         _ = Dispatcher.InvokeAsync(async () =>
         {
             await Task.Delay(180);
-            var (_, enabled) = PreferenceManager.ReadTouchpadState();
-            _popup?.RefreshView(enabled ? "Touchpad enabled." : "Touchpad disabled.");
+            _popup?.RefreshView("");
         });
     }
 
@@ -450,17 +444,14 @@ public partial class App : System.Windows.Application
                     ?? PreferenceManager.ReadCameraState().HardwarePresent;
                 bool nextOn = !currentlyOn;
                 DchuBackend.SetCameraHardwarePower(nextOn);
-                _popup?.RefreshView(nextOn ? "Camera powering on..." : "Camera powered off.");
+                _popup?.RefreshView(nextOn ? "Camera on…" : "Camera off");
 
                 // USB webcam PnP connect/disconnect settles in ~500-700 ms.
                 _ = Dispatcher.InvokeAsync(async () =>
                 {
                     await Task.Delay(700);
                     CameraState cam = PreferenceManager.ReadCameraState();
-                    string msg = nextOn
-                        ? (cam.PrivacyAllowed ? "Camera enabled." : "Camera on (Windows privacy blocked).")
-                        : "Camera disabled.";
-                    _popup?.RefreshView(msg);
+                    _popup?.RefreshView(nextOn && !cam.PrivacyAllowed ? "Blocked by Windows privacy" : "");
                 });
                 return;
             }
@@ -510,13 +501,7 @@ public partial class App : System.Windows.Application
             }
 
             DchuBackend.SetFlexiCharger(mode, Config.FlexiCustomStartPercent, Config.FlexiCustomStopPercent);
-            string label = mode switch
-            {
-                FlexiChargerMode.Maximum100 => "Maximum (100%)",
-                FlexiChargerMode.Custom => $"Custom ({Config.FlexiCustomStartPercent}-{Config.FlexiCustomStopPercent}%)",
-                _ => "Recommended (70-80%)",
-            };
-            _popup?.RefreshView($"Battery limit: {label}.");
+            _popup?.RefreshView("");
         }
         catch (Exception ex)
         {
@@ -540,7 +525,7 @@ public partial class App : System.Windows.Application
 
             DchuBackend.SetKeyboardBacklight(enabled, level, r, g, b);
             _kbLighting?.SetBaseColor(r, g, b, enabled);
-            _popup?.RefreshView(enabled ? $"KB Backlight: Lv {level} (#{r:X2}{g:X2}{b:X2})." : "KB Backlight: Off.");
+            _popup?.RefreshView("");
         }
         catch (Exception ex)
         {
@@ -576,7 +561,7 @@ public partial class App : System.Windows.Application
         string hex = AppConfig.FormatHexColor(r, g, b);
         Config.CustomKeyboardColors = AppConfig.SaveCustomColor(Config.CustomKeyboardColors, hex, maxSlots: 6);
         TrySaveConfig();
-        _popup?.RefreshView($"Saved {hex} to My Colors.");
+        _popup?.RefreshView($"Saved {hex}");
     }
 
     public void SetKeyboardLightingMode(KeyboardLightingMode mode, bool showOsd = false)
@@ -607,7 +592,7 @@ public partial class App : System.Windows.Application
 
         SyncKeyboardLightingEngine();
         string detail = FormatKeyboardModeDetail(mode);
-        _popup?.RefreshView($"KB Mode: {detail}.");
+        _popup?.RefreshView("");
 
         if (showOsd)
         {
@@ -626,7 +611,7 @@ public partial class App : System.Windows.Application
         Config.KeyboardSpeed = speed;
         TrySaveConfig();
         SyncKeyboardLightingEngine();
-        _popup?.RefreshView($"KB effect speed: {speed}.");
+        _popup?.RefreshView("");
     }
 
     public void SetPauseRgbOnBattery(bool pauseOnBattery)
@@ -634,7 +619,7 @@ public partial class App : System.Windows.Application
         Config.PauseRgbOnBattery = pauseOnBattery;
         TrySaveConfig();
         SyncKeyboardLightingEngine();
-        _popup?.RefreshView(pauseOnBattery ? "RGB effects pause on battery." : "RGB effects active on battery.");
+        _popup?.RefreshView("");
     }
 
     private void SyncKeyboardLightingEngine() =>
@@ -667,8 +652,7 @@ public partial class App : System.Windows.Application
             Config.KeyboardSleepSeconds = timeoutSeconds <= 0 ? 0 : Math.Clamp(timeoutSeconds, 5, 3600);
             TrySaveConfig();
             DchuBackend.SetKeyboardSleepTimer(Config.KeyboardSleepSeconds);
-            string label = Config.KeyboardSleepSeconds <= 0 ? "Never" : $"{Config.KeyboardSleepSeconds}s";
-            _popup?.RefreshView($"KB sleep timer: {label}.");
+            _popup?.RefreshView("");
         }
         catch (Exception ex)
         {
@@ -717,11 +701,11 @@ public partial class App : System.Windows.Application
                         IsThermalOverrideActive = false;
                         UpdatePollingTimerState();
                         RefreshTrayState();
-                        _popup?.RefreshView(isMax ? "Fan mode: Max (Fn+1)." : "Fan mode: Auto (Fn+1).");
+                        _popup?.RefreshView("");
                         ShowStatusOsd(
                             isMax ? "Fan Max" : "Fan Auto",
-                            "Hardware Fn+1",
-                            isMax ? Color.FromRgb(255, 92, 92) : Color.FromRgb(76, 154, 255));
+                            "Fn+1",
+                            isMax ? Color.FromRgb(248, 113, 113) : Color.FromRgb(76, 154, 255));
                     }
                     catch
                     {
@@ -759,8 +743,8 @@ public partial class App : System.Windows.Application
             _popup?.RefreshTelemetryOnly();
             ShowStatusOsd(
                 enabled ? "Touchpad On" : "Touchpad Off",
-                "Hardware Fn+F1",
-                enabled ? Color.FromRgb(61, 214, 140) : Color.FromRgb(138, 148, 166));
+                "Fn+F1",
+                enabled ? Color.FromRgb(52, 211, 153) : Color.FromRgb(125, 139, 159));
         });
     }
 
@@ -785,7 +769,7 @@ public partial class App : System.Windows.Application
         Color dot = desiredOn
             ? (preState.PrivacyAllowed ? Color.FromRgb(61, 214, 140) : Color.FromRgb(245, 166, 35))
             : Color.FromRgb(138, 148, 166);
-        ShowStatusOsd(title, "Hardware Fn+F10", dot);
+        ShowStatusOsd(title, "Fn+F10", dot);
 
         // Wait briefly for USB PnP connect/disconnect before refreshing the PREFERENCE tile.
         _ = Dispatcher.InvokeAsync(async () =>
@@ -818,13 +802,13 @@ public partial class App : System.Windows.Application
             DchuBackend.SetKeyboardBacklight(next.Enabled, next.BrightnessLevel, next.R, next.G, next.B);
             _kbLighting?.SetBaseColor(next.R, next.G, next.B, next.Enabled);
 
-            string detail = next.Enabled ? $"Level {next.BrightnessLevel} / 4" : "Off";
-            _popup?.RefreshView($"KB Backlight: {detail}.");
+            string detail = next.Enabled ? $"Lv {next.BrightnessLevel}/4" : "Off";
+            _popup?.RefreshView("");
 
             Color dot = next.Enabled
                 ? Color.FromRgb(next.R, next.G, next.B)
-                : Color.FromRgb(138, 148, 166);
-            ShowStatusOsd("KB Backlight", detail, dot);
+                : Color.FromRgb(125, 139, 159);
+            ShowStatusOsd("Backlight", detail, dot);
         }
         catch
         {
@@ -894,7 +878,8 @@ public partial class App : System.Windows.Application
 
         LastRefreshRateHz = appliedHz;
         RefreshTrayState();
-        return $"{AppConfig.GetDisplayName(ActiveProfile)} ({string.Join(" • ", parts)})";
+        // Keep footer silent on routine profile switch; surface errors only.
+        return parts.FirstOrDefault(p => p.Contains("err:", StringComparison.OrdinalIgnoreCase)) ?? "";
     }
 
     private void RefreshTrayState() =>
