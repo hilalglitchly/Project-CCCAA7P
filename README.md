@@ -2,7 +2,7 @@
 
 Lightweight, open-source, **G-Helper-inspired** Windows system-tray control center for **Clevo DCHU** laptops (built and live-verified on **Acer Aspire A715-59G**).
 
-Replaces Clevo Control Center 3.0 (`CLEVOCO.FnhotkeysandOSD`) and its background hotkey daemon (`FnKey.exe`) with a single **~334 KB** native WPF (.NET 8, `x64`) executable (~15 MB idle RAM, ~0% idle CPU) that unifies **EC power modes**, **Windows CPU boost & throttling**, **display refresh-rate switching**, **interactive fan curves & fan increment**, **keyboard RGB/sleep/boot backlight**, **FlexiCharger battery limits**, **Preference quick toggles**, and **native `ACPI\CLV0001` `Fn` hotkeys**.
+Replaces Clevo Control Center 3.0 (`CLEVOCO.FnhotkeysandOSD`) and its background hotkey daemon (`FnKey.exe`) with a single **~390 KB** native WPF (.NET 8, `x64`, `PerMonitorV2` DPI) executable (~15 MB idle RAM, ~0% idle CPU) that unifies **EC power modes**, **Windows CPU boost & throttling**, **display refresh-rate switching**, **interactive fan curves & fan increment**, **keyboard RGB/sleep/boot/battery backlight**, **FlexiCharger battery limits**, **hardware quick toggles**, **Dark / Light / Auto Windows theme**, and **native `ACPI\CLV0001` `Fn` hotkeys**.
 
 > **Disclaimer:** This is an independent open-source project, not affiliated with Acer, Clevo, or Insyde. EC hardware commands and ACPI events are verified on the Acer Aspire A715-59G (see [`docs/dchu-commands.md`](docs/dchu-commands.md)). Use on other Clevo models only after verifying read-only responses with `DchuProbe`.
 
@@ -23,8 +23,9 @@ Replaces Clevo Control Center 3.0 (`CLEVOCO.FnhotkeysandOSD`) and its background
 
 ## Features
 
-- **Compact G-Helper Popup + Collapsible Left Side Drawer (`Fans`, `Power`, `Keyboard`, `Settings`):**
-  - Anchored near the bottom-right taskbar, hides on focus loss, displays dynamic Header Fan Pill (`Fan Max` / `Custom` / `Fan +XX%`) only when non-Auto, includes a tray right-click `Fan` submenu (`Auto` / `Max` / `Custom`), and updates a zero-polling rich tray tooltip (`<= 63` chars).
+- **Minimalist Obsidian Dark / Light / Auto Windows Theme (`Fans`, `Power`, `Lighting`, `Settings`):**
+  - Anchored near the bottom-right taskbar with `PerMonitorV2` DPI sharpness, hides on focus loss, displays dynamic Header Fan Pill (`Fan Max` / `Custom` / `Fan +XX%`) only when non-Auto, themes native WPF tooltips, OSD HUD, and a Windows 11 rounded-corner tray right-click menu (`Fan` submenu included) live with `Dark`, `Light`, or `Auto` (Windows `AppsUseLightTheme`).
+  - Settings footer displays the app version (`v1.3.0`), a 1-click config folder shortcut (`%APPDATA%\ProjectCCCAA7P\`), and a manual on-demand GitHub Releases update checker (zero background network calls).
 - **1-Click Unified Profiles (EC + Windows) & AC/DC Auto-Switching:**
   | Profile | EC Mode | Default CPU Boost (`PERFBOOSTMODE`) | CPU Min / Max | Refresh Rate |
   | :--- | :--- | :--- | :---: | :---: |
@@ -44,14 +45,15 @@ Replaces Clevo Control Center 3.0 (`CLEVOCO.FnhotkeysandOSD`) and its background
 - **FlexiCharger Battery Limit (`0x04/0x1F`):**
   - **Recommended (70–80%)**, **Maximum (100%)**, and **Custom `%`** with enforced ≥ 5% start/stop hysteresis gap.
 - **Full Keyboard Backlight (`Kb_Type = 0x06`, Single-Zone RGB):**
-  - Brightness levels (`Off`, `1–4`), **4 RGB modes** (`Static` 0% CPU, `Breathe`, `Rainbow`, `Ambient` screen sync with saturation boost & EMA smoothing), `Slow`/`Medium`/`Fast` speed, auto-pause on battery/lock/sleep, native WPF `ColorSpectrumPicker` + Hex `#RRGGBB` + 12 curated presets + 6 saved **My Colors** slots, idle sleep timer (`0x79/0x18`), and **enable/disable backlight on laptop boot** (`0x79/0x1E`).
-- **Preference Bar (`3 × 2` Quick Toggles):**
-  - **Win Lock** (signed `HKFltrLib.dll` / `HKKbdFltr.sys`; guaranteed auto-unlock on exit/crash/shutdown), **Touchpad** (`SPI_GETTOUCHPADPARAMETERS` + OS-native `Ctrl+Win+F24`), **Camera** (`cfgmgr32.dll` hardware status + Windows Camera Privacy toggle), **Caps Lock**, **Num Lock**, and **Scr Lock**.
-- **Native Zero-Polling Hardware `Fn` Hotkeys (`ACPI\CLV0001`):**
+  - Brightness levels (`Off`, `1–4`), **4 RGB modes** (`Static` 0% CPU, `Breathe`, `Rainbow`, `Ambient` screen sync with saturation boost & EMA smoothing), `Slow`/`Medium`/`Fast` speed, auto-pause on battery/lock/sleep, **battery backlight policy (`Keep` / `Lv 1` / `Off` with auto-restore on AC)**, native WPF `ColorSpectrumPicker` + Hex `#RRGGBB` + 12 curated presets + 6 saved color slots, idle sleep timer (`0x79/0x18`), and **enable/disable backlight on laptop boot** (`0x79/0x1E`).
+- **Hardware Quick Toggles (`1 × 6` Icon Dock with LED Status):**
+  - **Win Key Lock** (signed `HKFltrLib.dll` / `HKKbdFltr.sys`; guaranteed auto-unlock on exit/crash/shutdown), **Touchpad** (`SPI_GETTOUCHPADPARAMETERS` + OS-native `Ctrl+Win+F24`), **Camera** (verified EC hardware power via `SetCamera 0x22` + `cfgmgr32.dll` status), **Caps Lock**, **Num Lock**, and **Scroll Lock**.
+- **Native Zero-Polling Hardware `Fn` Hotkeys (`ACPI\CLV0001` + `OutLog` Auto-Rearm):**
+  - Calls verified `GetAP (0x46)` on startup & resume so EC notifications work reliably after cold boot without `FnKey.exe`, and watches `OutLog` (`dchu^110`) to auto-rearm if `DCHUService.exe` starts after us.
   - `Fn + Esc` (`0x95`) toggles popup; `Fn + *` (`0x9F`), `Fn + -` (`0x81`), `Fn + +` (`0x82`) control KB backlight on/off and brightness; `Fn + /` (`0x83`) cycles RGB lighting mode (`Static → Breathe → Rainbow → Ambient`).
-  - Syncs UI & shows click-through OSD without double-toggling hardware-handled `Fn + 1` (Fan Max), `Fn + F1` (Touchpad), and `Fn + F10` (Camera).
-- **Custom Profile Hotkey, Game-Safe OSD & Optional Auto-Start:**
-  - Configurable global profile cycle shortcut (default `Ctrl+Alt+P`), click-through non-activating (`WS_EX_NOACTIVATE`) OSD pill, optional Task Scheduler logon auto-start (`--minimized`), and human-readable config at `%APPDATA%\ProjectCCCAA7P\config.json`.
+  - Handles `Fn + F1` (`0xFC`/`0xFD` Touchpad ON/OFF) idempotently, `Fn + F10` (`0xF7`/`0xF6` Camera ON/OFF) via verified `SetCamera (0x22)`, and syncs EC-toggled `Fn + 1` (`0x8F` Fan Max) with click-through OSD.
+- **Custom Profile Hotkey, Game-Safe OSD, Graceful Shutdown & Optional Auto-Start:**
+  - Configurable global profile cycle shortcut (default `Ctrl+Alt+P`), click-through non-activating (`WS_EX_NOACTIVATE`) OSD pill, `--quit` named-event graceful shutdown (triggers `FanSafetyGuard` + Win Key unlock before `install.ps1` replaces the `.exe`), optional Task Scheduler logon auto-start (`--minimized`), and config at `%APPDATA%\ProjectCCCAA7P\config.json`.
 
 ---
 
@@ -62,7 +64,7 @@ Replaces Clevo Control Center 3.0 (`CLEVOCO.FnhotkeysandOSD`) and its background
 - Existing signed Clevo/Acer **`acpibridge1` (`CCDCHUService`)** driver installed *(plus `HKKbdFltr` for Win Key Lock)*
 
 ### Option A: Download Release Binary
-Download `ProjectCCCAA7P-v1.2.0-win-x64.exe` from [GitHub Releases](https://github.com/hilalglitchly/Project-CCCAA7P/releases), place it in a permanent folder (e.g., `%LOCALAPPDATA%\ProjectCCCAA7P\ProjectCCCAA7P.exe`), and run it.
+Download `ProjectCCCAA7P-v1.3.0-win-x64.exe` from [GitHub Releases](https://github.com/hilalglitchly/Project-CCCAA7P/releases), place it in a permanent folder (e.g., `%LOCALAPPDATA%\ProjectCCCAA7P\ProjectCCCAA7P.exe`), and run it.
 
 ### Option B: Build & Install from Source
 ```powershell
@@ -72,8 +74,8 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 # Or pass -EnableAutoStart in an Administrator PowerShell to register logon auto-start too
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -EnableAutoStart
 
-# Run unit tests (43 xUnit tests)
-dotnet test tests/ClevoCore.Tests/ClevoCore.Tests.csproj -c Debug
+# Run unit tests (47 xUnit tests)
+dotnet test tests/ClevoCore.Tests/ClevoCore.Tests.csproj -c Release
 ```
 
 ---
