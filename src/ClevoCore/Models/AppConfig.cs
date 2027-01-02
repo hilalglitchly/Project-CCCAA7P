@@ -34,6 +34,13 @@ public enum AppTheme
     Light = 1,
 }
 
+public enum BatteryBacklightBehavior
+{
+    Keep = 0,
+    DimToLevel1 = 1,
+    TurnOff = 2,
+}
+
 public enum CpuBoostMode
 {
     Disabled = 0,
@@ -95,6 +102,7 @@ public sealed class AppConfig
     public KeyboardLightingMode KeyboardMode { get; set; } = KeyboardLightingMode.Static;
     public KeyboardEffectSpeed KeyboardSpeed { get; set; } = KeyboardEffectSpeed.Medium;
     public bool PauseRgbOnBattery { get; set; } = true;
+    public BatteryBacklightBehavior BatteryBacklight { get; set; } = BatteryBacklightBehavior.Keep;
     public string[] CustomKeyboardColors { get; set; } = DefaultCustomKeyboardColors();
 
     public static string[] DefaultCustomKeyboardColors() =>
@@ -180,6 +188,7 @@ public sealed class AppConfig
         if (!Enum.IsDefined(FanMode)) FanMode = FanMode.Auto;
         if (!Enum.IsDefined(KeyboardMode)) KeyboardMode = KeyboardLightingMode.Static;
         if (!Enum.IsDefined(KeyboardSpeed)) KeyboardSpeed = KeyboardEffectSpeed.Medium;
+        if (!Enum.IsDefined(BatteryBacklight)) BatteryBacklight = BatteryBacklightBehavior.Keep;
         if (!Enum.IsDefined(Theme)) Theme = AppTheme.Dark;
         FanOffsetPercent = Math.Clamp(FanOffsetPercent, 0, 100);
 
@@ -300,6 +309,50 @@ public sealed class AppConfig
         KeyboardLightingMode.Ambient => KeyboardLightingMode.Static,
         _ => KeyboardLightingMode.Static,
     };
+
+    /// <summary>
+    /// Computes the keyboard backlight transition when AC/Battery power state changes.
+    /// Returns null when no EC backlight change is needed.
+    /// </summary>
+    public static (bool Enabled, int Level)? ComputeBatteryBacklightTransition(
+        BatteryBacklightBehavior behavior,
+        bool isOnAc,
+        bool currentEnabled,
+        int currentLevel,
+        ref int? savedAcLevel)
+    {
+        if (behavior == BatteryBacklightBehavior.Keep)
+        {
+            savedAcLevel = null;
+            return null;
+        }
+
+        int curLvl = currentEnabled ? Math.Clamp(currentLevel, 1, 4) : 0;
+        if (!isOnAc)
+        {
+            if (behavior == BatteryBacklightBehavior.TurnOff && curLvl > 0)
+            {
+                savedAcLevel ??= curLvl;
+                return (false, 0);
+            }
+            if (behavior == BatteryBacklightBehavior.DimToLevel1 && curLvl > 1)
+            {
+                savedAcLevel ??= curLvl;
+                return (true, 1);
+            }
+            return null;
+        }
+
+        if (savedAcLevel is int restore and >= 1 and <= 4)
+        {
+            savedAcLevel = null;
+            if (curLvl < restore)
+            {
+                return (true, restore);
+            }
+        }
+        return null;
+    }
 
     public static bool TryParseHexColor(string? text, out byte r, out byte g, out byte b)
     {

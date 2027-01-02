@@ -628,6 +628,17 @@
                                 </Border>
                             </Grid>
 
+                            <Grid Margin="0,0,0,10">
+                                <TextBlock Text="On battery" Foreground="{DynamicResource TextSecondary}" FontSize="11" VerticalAlignment="Center" />
+                                <Border Style="{StaticResource SegmentedTrackStyle}" HorizontalAlignment="Right">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button x:Name="BtnKbBatKeep" Content="Keep" Style="{StaticResource SegmentedItemStyle}" Padding="8,3" FontSize="10" ToolTip="Keep backlight level on battery" Click="KbBatteryBehavior_Click" />
+                                        <Button x:Name="BtnKbBatDim" Content="Lv 1" Style="{StaticResource SegmentedItemStyle}" Padding="8,3" FontSize="10" ToolTip="Dim backlight to Level 1 on battery" Click="KbBatteryBehavior_Click" />
+                                        <Button x:Name="BtnKbBatOff" Content="Off" Style="{StaticResource SegmentedItemStyle}" Padding="8,3" FontSize="10" ToolTip="Turn backlight off on battery" Click="KbBatteryBehavior_Click" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
                             <Border Height="1" Background="{DynamicResource BorderSubtle}" Margin="0,0,0,10" />
 
                             <CheckBox x:Name="KbBootCheckBox"

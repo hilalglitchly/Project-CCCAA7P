@@ -30,6 +30,7 @@ public partial class App : System.Windows.Application
     private OsdWindow? _osd;
     private DispatcherTimer? _telemetryTimer;
     private int _lastKbNonZeroLevel = 2;
+    private int? _savedAcKbLevel;
     private bool _kbEnabled;
     private byte _kbBaseR = 127;
     private byte _kbBaseG;
@@ -595,6 +596,7 @@ public partial class App : System.Windows.Application
         if (DchuBackend is null || !DchuBackend.IsAvailable) return;
         try
         {
+            _savedAcKbLevel = null; // Respect manual user backlight choice on current power state.
             _kbEnabled = enabled;
             if (enabled && level > 0)
             {
@@ -701,6 +703,44 @@ public partial class App : System.Windows.Application
         TrySaveConfig();
         SyncKeyboardLightingEngine();
         _popup?.RefreshView("");
+    }
+
+    public void SetBatteryBacklightBehavior(BatteryBacklightBehavior behavior)
+    {
+        Config.BatteryBacklight = behavior;
+        TrySaveConfig();
+        ApplyBatteryBacklightPolicy(LastPowerSource.IsOnAc);
+        _popup?.RefreshView("");
+    }
+
+    private void ApplyBatteryBacklightPolicy(bool isOnAc)
+    {
+        if (DchuBackend is not { IsAvailable: true }) return;
+        try
+        {
+            KeyboardBacklightState cur = DchuBackend.ReadKeyboardBacklight();
+            var next = AppConfig.ComputeBatteryBacklightTransition(
+                Config.BatteryBacklight,
+                isOnAc,
+                cur.Enabled,
+                cur.BrightnessLevel,
+                ref _savedAcKbLevel);
+
+            if (next is not (bool enabled, int level)) return;
+
+            byte r = cur.R != 0 || cur.G != 0 || cur.B != 0 ? cur.R : _kbBaseR;
+            byte g = cur.R != 0 || cur.G != 0 || cur.B != 0 ? cur.G : _kbBaseG;
+            byte b = cur.R != 0 || cur.G != 0 || cur.B != 0 ? cur.B : _kbBaseB;
+            _kbEnabled = enabled;
+            if (enabled && level > 0) _lastKbNonZeroLevel = level;
+
+            DchuBackend.SetKeyboardBacklight(enabled, level, r, g, b);
+            _kbLighting?.SetBaseColor(r, g, b, enabled);
+        }
+        catch
+        {
+            // Keep power-change handler resilient on transient EC hiccups.
+        }
     }
 
     private void SyncKeyboardLightingEngine() =>
@@ -875,6 +915,7 @@ public partial class App : System.Windows.Application
 
             KeyboardBacklightState cur = DchuBackend.ReadKeyboardBacklight();
             var (next, _) = DeviceCommandMap.StepKeyboardBacklight(cur, action, ref _lastKbNonZeroLevel);
+            _savedAcKbLevel = null;
             _kbEnabled = next.Enabled;
             _kbBaseR = next.R;
             _kbBaseG = next.G;
@@ -1070,6 +1111,7 @@ public partial class App : System.Windows.Application
             {
                 LastPowerSource = SafeGetPowerSource();
                 _kbLighting?.SetPowerState(LastPowerSource.IsOnAc);
+                ApplyBatteryBacklightPolicy(LastPowerSource.IsOnAc);
                 PowerProfileId target = Config.AutoSwitchAcDc
                     ? Config.GetProfileForPowerSource(LastPowerSource.IsOnAc)
                     : ActiveProfile;
@@ -1085,6 +1127,10 @@ public partial class App : System.Windows.Application
             bool previousAc = LastPowerSource.IsOnAc;
             LastPowerSource = SafeGetPowerSource();
             _kbLighting?.SetPowerState(LastPowerSource.IsOnAc);
+            if (LastPowerSource.IsOnAc != previousAc)
+            {
+                ApplyBatteryBacklightPolicy(LastPowerSource.IsOnAc);
+            }
 
             if (LastPowerSource.IsOnAc != previousAc && Config.AutoSwitchAcDc)
             {

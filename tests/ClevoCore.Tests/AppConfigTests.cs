@@ -118,4 +118,33 @@ public sealed class AppConfigTests
         Assert.Equal(85, quiet.MaxCpuPercent);
         Assert.Equal(30, quiet.RefreshRateHz);
     }
+
+    [Fact]
+    public void ComputeBatteryBacklightTransition_DimsOrTurnsOffOnDcAndRestoresOnAc()
+    {
+        int? saved = null;
+
+        var toDc = AppConfig.ComputeBatteryBacklightTransition(
+            BatteryBacklightBehavior.DimToLevel1, isOnAc: false, currentEnabled: true, currentLevel: 3, ref saved);
+        Assert.Equal((true, 1), toDc);
+        Assert.Equal(3, saved);
+
+        var toAc = AppConfig.ComputeBatteryBacklightTransition(
+            BatteryBacklightBehavior.DimToLevel1, isOnAc: true, currentEnabled: true, currentLevel: 1, ref saved);
+        Assert.Equal((true, 3), toAc);
+        Assert.Null(saved);
+
+        var offDc = AppConfig.ComputeBatteryBacklightTransition(
+            BatteryBacklightBehavior.TurnOff, isOnAc: false, currentEnabled: true, currentLevel: 2, ref saved);
+        Assert.Equal((false, 0), offDc);
+        Assert.Equal(2, saved);
+
+        var restoreAc = AppConfig.ComputeBatteryBacklightTransition(
+            BatteryBacklightBehavior.TurnOff, isOnAc: true, currentEnabled: false, currentLevel: 0, ref saved);
+        Assert.Equal((true, 2), restoreAc);
+        Assert.Null(saved);
+
+        Assert.Null(AppConfig.ComputeBatteryBacklightTransition(
+            BatteryBacklightBehavior.Keep, isOnAc: false, currentEnabled: true, currentLevel: 4, ref saved));
+    }
 }

@@ -455,6 +455,10 @@ public partial class PopupWindow : Window
         BtnKbSpeedMed.Tag = speed == KeyboardEffectSpeed.Medium ? "Active" : null;
         BtnKbSpeedFast.Tag = speed == KeyboardEffectSpeed.Fast ? "Active" : null;
         KbPauseBatteryCheckBox.IsChecked = pauseOnBattery;
+        BatteryBacklightBehavior batBehavior = _app.Config.BatteryBacklight;
+        BtnKbBatKeep.Tag = batBehavior == BatteryBacklightBehavior.Keep ? "Active" : null;
+        BtnKbBatDim.Tag = batBehavior == BatteryBacklightBehavior.DimToLevel1 ? "Active" : null;
+        BtnKbBatOff.Tag = batBehavior == BatteryBacklightBehavior.TurnOff ? "Active" : null;
     }
 
     private void UpdateKbRgbUi(byte r, byte g, byte b, bool updateSpectrum = true)
@@ -685,6 +689,16 @@ public partial class PopupWindow : Window
     {
         if (_isBinding) return;
         _app.SetPauseRgbOnBattery(KbPauseBatteryCheckBox.IsChecked == true);
+    }
+
+    private void KbBatteryBehavior_Click(object sender, RoutedEventArgs e)
+    {
+        BatteryBacklightBehavior behavior = ReferenceEquals(sender, BtnKbBatDim)
+            ? BatteryBacklightBehavior.DimToLevel1
+            : ReferenceEquals(sender, BtnKbBatOff)
+                ? BatteryBacklightBehavior.TurnOff
+                : BatteryBacklightBehavior.Keep;
+        _app.SetBatteryBacklightBehavior(behavior);
     }
 
     private void KbMode_Click(object sender, RoutedEventArgs e)
