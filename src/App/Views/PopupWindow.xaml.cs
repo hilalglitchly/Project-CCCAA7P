@@ -217,8 +217,7 @@ public partial class PopupWindow : Window
             FlexiStopSlider.Value = config.FlexiCustomStopPercent;
             FlexiStartText.Text = $"{config.FlexiCustomStartPercent}%";
             FlexiStopText.Text = $"{config.FlexiCustomStopPercent}%";
-            BtnBatteryCustom.Content = $"{config.FlexiCustomStartPercent}-{config.FlexiCustomStopPercent}%";
-            BtnBatteryCustom.ToolTip = $"Custom charge limit ({config.FlexiCustomStartPercent}–{config.FlexiCustomStopPercent}%)";
+            BtnBatteryCustom.ToolTip = $"Charge Custom ({config.FlexiCustomStartPercent}–{config.FlexiCustomStopPercent}%)";
 
             // Drawer: Settings & Custom Hotkey
             BtnThemeDark.Tag = config.Theme == AppTheme.Dark ? "Active" : null;

@@ -1183,9 +1183,9 @@
                             <TextBlock Text="Charge" Foreground="{DynamicResource TextSecondary}" FontSize="11.5" FontWeight="Medium" VerticalAlignment="Center" />
                             <Border Style="{StaticResource SegmentedTrackStyle}" HorizontalAlignment="Right">
                                 <StackPanel Orientation="Horizontal">
-                                    <Button x:Name="BtnBattery80" Content="80%" Style="{StaticResource SegmentedItemStyle}" Typography.NumeralAlignment="Tabular" Click="FlexiCharger_Click" />
-                                    <Button x:Name="BtnBattery100" Content="100%" Style="{StaticResource SegmentedItemStyle}" Typography.NumeralAlignment="Tabular" Click="FlexiCharger_Click" />
-                                    <Button x:Name="BtnBatteryCustom" Content="Custom" Style="{StaticResource SegmentedItemStyle}" Typography.NumeralAlignment="Tabular" Click="FlexiCharger_Click" />
+                                    <Button x:Name="BtnBattery80" Content="80%" Style="{StaticResource SegmentedItemStyle}" ToolTip="Charge Recommended (70–80%)" Typography.NumeralAlignment="Tabular" Click="FlexiCharger_Click" />
+                                    <Button x:Name="BtnBattery100" Content="100%" Style="{StaticResource SegmentedItemStyle}" ToolTip="Charge Maximum (100%)" Typography.NumeralAlignment="Tabular" Click="FlexiCharger_Click" />
+                                    <Button x:Name="BtnBatteryCustom" Content="Custom" Style="{StaticResource SegmentedItemStyle}" ToolTip="Charge Custom" Click="FlexiCharger_Click" />
                                 </StackPanel>
                             </Border>
                         </Grid>
