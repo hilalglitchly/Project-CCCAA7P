@@ -289,19 +289,10 @@ public partial class PopupWindow : Window
         BtnPrefWinLock.Tag = locks.WinKeyLocked ? "Active" : null;
         BtnPrefTouchpad.IsEnabled = locks.TouchpadSupported;
         BtnPrefTouchpad.Tag = locks.TouchpadEnabled ? "Active" : null;
-        bool ecAvailable = _app.DchuBackend is { IsAvailable: true };
         BtnPrefCamera.Tag = locks.Camera.IsActive ? "Active" : null;
-        BtnPrefCamera.ToolTip = ecAvailable
-            ? (locks.Camera.HardwarePresent
-                ? (locks.Camera.PrivacyAllowed
-                    ? "Hardware camera active (click or press Fn+F10 to power off)"
-                    : "Hardware camera on, blocked by Windows privacy (click or press Fn+F10 to power off)")
-                : "Hardware camera powered off (click or press Fn+F10 to power on)")
-            : (locks.Camera.HardwarePresent
-                ? (locks.Camera.PrivacyAllowed
-                    ? "Camera active (click to block Windows app access)"
-                    : "Camera blocked by Windows privacy (click to allow)")
-                : "Hardware camera powered off (press Fn+F10 to power on)");
+        BtnPrefCamera.ToolTip = locks.Camera.HardwarePresent
+            ? (locks.Camera.PrivacyAllowed ? "Camera (Fn + F10)" : "Camera · Privacy Off (Fn + F10)")
+            : "Camera (Fn + F10)";
         BtnPrefCaps.Tag = locks.CapsLockOn ? "Active" : null;
         BtnPrefNum.Tag = locks.NumLockOn ? "Active" : null;
         BtnPrefScr.Tag = locks.ScrollLockOn ? "Active" : null;
